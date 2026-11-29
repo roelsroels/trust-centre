@@ -4,6 +4,8 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## Unreleased
 
+- Show the signed-in username and access tier or administrative role in the header.
+
 - Signed-in pages recheck authorization and refresh when an account or session is revoked or the user’s document tier changes.
 
 - Added per-administrator MFA settings that Owners can manage from the account page. MFA remains required for Owners and defaults to required for administrators.

@@ -3,7 +3,6 @@
 {% block content %}
 <div class="page-heading">
   <h1>Document library</h1>
-  {% if user and not user.is_staff %}<span class="pill">{{ tiers[user.tier] }} access</span>{% endif %}
 </div>
 <nav class="filters" aria-label="Document categories">
   <a href="{{ url_for('public.library') }}" {% if not category %}aria-current="page"{% endif %}>All documents</a>

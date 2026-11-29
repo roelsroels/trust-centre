@@ -288,6 +288,19 @@ class PortalFlows(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(one("SELECT sid_hash FROM trust_session WHERE account_id=?", self.admin))
 
+    def test_header_shows_the_signed_in_account_and_access(self):
+        self.assertNotIn(b'class="account-summary"', self.client.get("/").data)
+        self.sign_in("reader")
+        home = self.client.get("/").data
+        self.assertIn(b'class="account-name">reader</span>', home)
+        self.assertIn(b'>Basic access</span>', home)
+        self.post("/account/logout/", source="/")
+        self.sign_in("admin", staff=True)
+        self.assertIn(b'>Admin</span>', self.client.get("/manage/").data)
+        self.post("/account/logout/", source="/")
+        self.sign_in("owner", staff=True)
+        self.assertIn(b'>Owner</span>', self.client.get("/manage/").data)
+
     def test_deleted_customer_loses_access_from_an_open_session(self):
         self.assertNotIn(b"session-status.js", self.client.get("/library/").data)
         self.assertEqual(self.client.get("/account/session/").status_code, 401)
