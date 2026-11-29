@@ -124,6 +124,25 @@ Captured from a local Trust Centre using the fictional Alder Quay Systems demo.
 - Configure the proxy and WAF to keep reset and setup tokens, subscription tokens, and SSO callback query strings out of logs. Avoid logging referrers or credential form bodies. Preserve the app's `Referrer-Policy` response header.
 - Keep the app's data volume off the public web root. Serve only the app's static assets directly.
 
+
+### Store portal data in a host directory
+
+To use a host path instead of the default Docker-managed volume, add this to `compose.override.yaml` alongside `compose.yaml`. Merge it into the existing `services` section if you already have an override file.
+
+```yaml
+services:
+  web:
+    volumes:
+      - /srv/storage/trust-centre:/data
+  mail:
+    volumes:
+      - /srv/storage/trust-centre:/data
+```
+
+Replace `/srv/storage/trust-centre` with an absolute path on the Docker host. Both services must mount the same directory at `/data`. Use a local filesystem for the live SQLite database and give container user ID `10001` write access to the directory and its contents.
+
+For an existing installation, run `docker compose stop web mail` and copy the full contents of the existing `portal-data` volume to the host directory before applying the override. This preserves the database, uploaded PDFs, logo, and team portraits. Run `docker compose up -d` to start both services with the new mount.
+
 ## Local development
 
 ```sh
