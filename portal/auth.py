@@ -58,6 +58,10 @@ def revoke_current_session():
         run("DELETE FROM trust_session WHERE sid_hash=?", session_hash(sid))
 
 
+def admin_mfa_required(account):
+    return bool(account["is_superuser"] or account["require_admin_mfa"])
+
+
 def load_user():
     g.user = None
     g.staff = False
@@ -74,7 +78,7 @@ def load_user():
         session.clear()
         return
     g.user = record
-    g.staff = bool(record["is_staff"] and record["session_otp"])
+    g.staff = bool(record["is_staff"] and (record["session_otp"] or not admin_mfa_required(record)))
 
 
 def limit(action, identity):
@@ -132,7 +136,7 @@ def establish_session(account, device=None):
 
 
 def finish_login(account, target):
-    if account["is_staff"]:
+    if account["is_staff"] and admin_mfa_required(account):
         session.clear()
         session["mfa_pending"] = {
             "id": account["id"], "stamp": signature(account),

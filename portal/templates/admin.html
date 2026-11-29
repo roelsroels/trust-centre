@@ -148,6 +148,22 @@
     </section>{% endif %}
     <div class="section"><a href="{{ url_for('manage.delete_document', identifier=obj.id) }}">Delete document</a></div>
   {% elif obj and section == 'account_form' %}
+    {% if obj.is_staff and user.is_superuser %}
+    <section class="section panel" id="admin-mfa">
+      <h2>Administrator MFA</h2>
+      <p>Changing this setting signs this administrator out. Owners always use an authenticator.</p>
+      <form class="manage-form" method="post" action="{{ url_for('manage.configure_admin_mfa', identifier=obj.id) }}">{{ csrf() }}
+        <div class="form-field">
+          <label for="require_admin_mfa">Authenticator requirement</label>
+          <select id="require_admin_mfa" name="require_admin_mfa">
+            <option value="1"{% if obj.require_admin_mfa %} selected{% endif %}>Required</option>
+            <option value="0"{% if not obj.require_admin_mfa %} selected{% endif %}>Optional</option>
+          </select>
+        </div>
+        <div><button type="submit">Save MFA setting</button></div>
+      </form>
+    </section>
+    {% endif %}
     <section class="section panel">
       <h2>Account actions</h2>
       <div class="actions"><form method="post" action="{{ url_for('manage.reset_account', identifier=obj.id) }}">{{ csrf() }}<button>Send password reset</button></form>

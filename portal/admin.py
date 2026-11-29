@@ -368,6 +368,8 @@ def edit_account(identifier=None):
                     if (latest["is_staff"], latest["is_active"], latest["email"]) != (staff, active, email):
                         run("UPDATE portal_account SET auth_generation=auth_generation+1 WHERE id=?", identifier)
                         revoke_sessions(identifier)
+                    if latest["is_staff"] != staff:
+                        run("UPDATE portal_account SET require_admin_mfa=1 WHERE id=?", identifier)
                     if latest["is_staff"] and not staff:
                         run("DELETE FROM otp_totp_totpdevice WHERE user_id=?", identifier)
             else:
@@ -390,11 +392,30 @@ def edit_account(identifier=None):
         field("is_active", "Account enabled", "checkbox"),
     ]
     if g.user["is_superuser"]:
-        fields.append(field("is_staff", "Administrator", "checkbox", help="An administrator needs an authenticator before opening Manage."))
+        fields.append(field("is_staff", "Administrator", "checkbox", help="New administrators require an authenticator by default."))
     if not account:
         fields.append(field("password", "Temporary password", "password", required=True, minimum=12, maximum=1024))
     return form("Edit account" if account else "Add an account", "account_form", fields, obj=account,
                 values=dict(account) if account else {"is_active": True, "tier": 10})
+
+
+@manage.post("/accounts/<int:identifier>/mfa/")
+def configure_admin_mfa(identifier):
+    if not g.user["is_superuser"]:
+        abort(403)
+    policy = request.form.get("require_admin_mfa")
+    if policy not in {"0", "1"}:
+        abort(400)
+    with write():
+        account = manageable_account(identifier)
+        if not account["is_staff"]:
+            abort(404)
+        if account["require_admin_mfa"] != int(policy):
+            run("""UPDATE portal_account SET require_admin_mfa=?,auth_generation=auth_generation+1
+                   WHERE id=?""", int(policy), identifier)
+            revoke_sessions(identifier)
+    flash("Administrator MFA setting saved.")
+    return redirect(url_for("manage.edit_account", identifier=identifier))
 
 
 @manage.post("/accounts/<int:identifier>/reset/")

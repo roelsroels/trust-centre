@@ -248,6 +248,33 @@ class PortalFlows(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(one("SELECT is_staff FROM portal_account WHERE id=?", self.reader)["is_staff"], 1)
 
+    def test_owner_can_change_admin_mfa_and_revokes_existing_sessions(self):
+        target = f"/manage/accounts/{self.admin}/mfa/"
+        self.sign_in("admin", staff=True)
+        self.assertEqual(self.post(target, {"require_admin_mfa": "0"}, source="/").status_code, 403)
+        admin_browser = self.client
+        self.client = self.app.test_client()
+        with self.app.app_context():
+            run("UPDATE portal_account SET require_admin_mfa=0 WHERE id=?", self.owner)
+        self.sign_in("owner", staff=True)
+        owner_browser = self.client
+        owner_target = f"/manage/accounts/{self.owner}/mfa/"
+        self.assertEqual(self.post(owner_target, {"require_admin_mfa": "0"}, source="/").status_code, 404)
+        edit = f"/manage/accounts/{self.admin}/"
+        self.assertIn(b"Administrator MFA", self.client.get(edit).data)
+        self.assertEqual(self.post(target, {"require_admin_mfa": "0"}, source=edit).status_code, 302)
+        self.assertIn("/account/login/", admin_browser.get("/manage/").location)
+
+        self.client = admin_browser
+        self.sign_in("admin", target="/manage/")
+        self.assertEqual(admin_browser.get("/manage/").status_code, 200)
+        self.client = owner_browser
+        self.assertEqual(self.post(target, {"require_admin_mfa": "1"}, source=edit).status_code, 302)
+        self.assertIn("/account/login/", admin_browser.get("/manage/").location)
+        self.client = admin_browser
+        challenge = self.post("/account/login/", {"username": "admin", "password": PASSWORD})
+        self.assertIn("/account/authenticator/", challenge.location)
+
     def test_legacy_cookie_requires_a_fresh_sign_in(self):
         with self.app.app_context():
             account = one("SELECT * FROM portal_account WHERE id=?", self.admin)

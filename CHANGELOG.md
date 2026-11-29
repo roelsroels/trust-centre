@@ -4,6 +4,8 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## Unreleased
 
+- Added per-administrator MFA settings that Owners can manage from the account page. MFA remains required for Owners and defaults to required for administrators.
+
 - Added server-side session revocation on sign-out, account disablement, and password changes.
 - Queued public password reset requests so account lookup and SMTP delivery happen outside the web request. Reset links now open a token-free form.
 

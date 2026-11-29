@@ -55,7 +55,7 @@ The Docker container names are `trust-portal-<project>-web` and `trust-portal-<p
 
 ## Manage the portal
 
-Open `/manage/` or select **Manage** in the main navigation. Admins and Owners enter their password and authenticator code during sign-in. Their verified session opens Manage directly.
+Open `/manage/` or select **Manage** in the main navigation. Owners use an authenticator during sign-in. MFA is required by default for administrators. An Owner can change an administrator’s requirement under **Manage → Accounts → Edit account → Administrator MFA**. Changing the requirement revokes that administrator’s sessions. Their verified session opens Manage directly.
 
 | Screen | What you can do |
 | --- | --- |
@@ -75,7 +75,7 @@ To verify a new installation, publish a sample PDF and try it with a customer ac
 
 An Owner can configure one OpenID Connect provider under **Manage → Settings → Single sign-on**. Use the provider’s exact HTTPS issuer URL, register the callback URI shown on the page, and enable authorization code flow with S256 PKCE. Enter the client ID and select the provider’s token endpoint authentication method. Set `SSO_CLIENT_SECRET` in the web service environment and recreate the container before enabling SSO. The secret is kept out of the portal database and management screen.
 
-Users first sign in with their existing portal account, then use **Single sign-on** in the site navigation to connect their provider identity. After linking, they can use the provider on the sign-in page. The portal continues to control roles and document tiers. Admins and Owners still enter their portal authenticator code. Password sign-in remains available, and SSO creates no accounts automatically.
+Users first sign in with their existing portal account, then use **Single sign-on** in the site navigation to connect their provider identity. After linking, they can use the provider on the sign-in page. The portal continues to control roles and document tiers. Portal MFA requirements also apply to SSO sign-ins. Password sign-in remains available, and SSO creates no accounts automatically.
 
 ## Onboard customers
 
