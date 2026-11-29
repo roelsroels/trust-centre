@@ -233,6 +233,13 @@ def request_new_account():
     return render_template("request_account.html")
 
 
+@auth.get("/account/session/")
+def session_status():
+    if not g.user:
+        abort(401)
+    return {"account": g.user["id"], "tier": g.user["tier"]}
+
+
 @auth.post("/account/logout/")
 def logout():
     revoke_current_session()

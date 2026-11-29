@@ -278,7 +278,7 @@ class PortalFlows(unittest.TestCase):
     def test_deleted_admin_loses_access_from_an_open_session(self):
         self.sign_in("admin", staff=True)
         admin_browser = self.client
-        self.assertIn(b'manage-session.js', admin_browser.get("/manage/").data)
+        self.assertIn(b'session-status.js', admin_browser.get("/manage/").data)
         self.assertEqual(admin_browser.get("/manage/session/").json, {"account": self.admin})
         self.client = self.app.test_client()
         self.sign_in("owner", staff=True)
@@ -287,6 +287,22 @@ class PortalFlows(unittest.TestCase):
         self.assertIn("/account/login/", admin_browser.get("/manage/").location)
         with self.app.app_context():
             self.assertIsNone(one("SELECT sid_hash FROM trust_session WHERE account_id=?", self.admin))
+
+    def test_deleted_customer_loses_access_from_an_open_session(self):
+        self.assertNotIn(b"session-status.js", self.client.get("/library/").data)
+        self.assertEqual(self.client.get("/account/session/").status_code, 401)
+        self.sign_in("reader")
+        customer_browser = self.client
+        self.assertIn(b"session-status.js", customer_browser.get("/library/").data)
+        status = customer_browser.get("/account/session/")
+        self.assertEqual(status.json, {"account": self.reader, "tier": 10})
+        self.assertEqual(status.headers["Cache-Control"], "no-store")
+        self.client = self.app.test_client()
+        self.sign_in("admin", staff=True)
+        self.assertEqual(self.post(f"/manage/accounts/{self.reader}/delete/").status_code, 302)
+        self.assertEqual(customer_browser.get("/account/session/").status_code, 401)
+        self.assertIn("/account/login/", customer_browser.get("/notifications/").location)
+        self.assertNotIn(b"session-status.js", customer_browser.get("/library/").data)
 
     def test_legacy_cookie_requires_a_fresh_sign_in(self):
         with self.app.app_context():

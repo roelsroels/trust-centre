@@ -7,9 +7,9 @@
   <title>{% block title %}Trust Centre{% endblock %} · {{ brand.name }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}">
   <script src="{{ url_for('static', filename='dialog.js') }}" defer></script>
-  {% if staff and request.blueprint == 'manage' %}
-  <script src="{{ url_for('static', filename='manage-session.js') }}" defer
-          data-check="{{ url_for('manage.session_status') }}" data-account="{{ user.id }}"></script>
+  {% if user %}
+  <script src="{{ url_for('static', filename='session-status.js') }}" defer
+          data-check="{{ url_for('auth.session_status') }}" data-account="{{ user.id }}" data-tier="{{ user.tier }}"></script>
   {% endif %}
   {% include "font_faces.html" %}
 </head>

@@ -4,7 +4,7 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## Unreleased
 
-- Open Manage tabs now recheck authorization and leave the dashboard when their account or session is revoked.
+- Signed-in pages recheck authorization and refresh when an account or session is revoked or the user’s document tier changes.
 
 - Added per-administrator MFA settings that Owners can manage from the account page. MFA remains required for Owners and defaults to required for administrators.
 
