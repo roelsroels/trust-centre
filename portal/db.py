@@ -105,6 +105,10 @@ def initialize():
             run("UPDATE portal_account SET username=trim(email),email=trim(email)")
             run("CREATE UNIQUE INDEX trust_account_email_signin ON portal_account(email COLLATE NOCASE)")
             run("UPDATE trust_installed SET version=8")
+        if one("SELECT version FROM trust_installed")["version"] < 9:
+            run("""ALTER TABLE portal_branding ADD COLUMN logo_image_id TEXT
+                   REFERENCES trust_homepage_image(id) ON DELETE SET NULL""")
+            run("UPDATE trust_installed SET version=9")
         run("""INSERT OR IGNORE INTO trust_font(key,name,regular,medium,italic,medium_italic)
                VALUES ('chromatica','Chromatica','','','','')""")
 

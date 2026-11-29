@@ -5,3 +5,4 @@ pyotp>=2.9,<3
 gunicorn>=25.3,<26
 Authlib>=1.9.10,<2
 requests>=2.32,<3
+Pillow>=12,<14

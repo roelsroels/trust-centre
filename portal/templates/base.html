@@ -18,7 +18,7 @@
   <header class="masthead">
     <div class="wrap navigation">
       <a class="wordmark" href="{{ url_for('public.home') }}">
-        {% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="">{% else %}<span class="mark" aria-hidden="true"></span>{% endif %}
+        {% set logo = brand_logo(brand) %}{% if logo %}<img src="{{ logo }}" alt="">{% else %}<span class="mark" aria-hidden="true"></span>{% endif %}
         {{ brand.name }}
       </a>
       <nav aria-label="Main">

@@ -12,7 +12,7 @@
 ] %}
 <nav class="filters management-nav" aria-label="Management">
   {% for key, name, endpoint in navigation %}
-    <a href="{{ url_for('manage.' + endpoint) }}" {% if section == key %}aria-current="page"{% endif %}>{{ name }}</a>
+    <a href="{{ url_for('manage.' + endpoint) }}" {% if section == key or (key == 'settings' and section in ('team', 'team_form')) %}aria-current="page"{% endif %}>{{ name }}</a>
   {% endfor %}
 </nav>
 <div class="page-heading manage-heading">
@@ -29,9 +29,15 @@
     <a class="button outline" href="{{ url_for('manage.import_accounts') }}">Import accounts</a>
   {% elif section == 'categories' %}<a class="button" href="{{ url_for('manage.edit_category') }}">Add category</a>
   {% elif section == 'settings' %}<div class="actions">
+    <a class="button outline" href="{{ url_for('manage.team') }}">Edit team members</a>
     <a class="button outline" href="{{ url_for('manage.fonts') }}">Manage webfonts</a>
     {% if user.is_superuser %}<a class="button outline" href="{{ url_for('manage.sso_settings') }}">Single sign-on</a>{% endif %}
   </div>
+  {% elif section in ('team', 'team_form') %}
+    <div class="actions">
+      <a class="button outline" href="{{ url_for('manage.settings' if section == 'team' else 'manage.team') }}">{{ 'Portal settings' if section == 'team' else 'Back to team' }}</a>
+      {% if section == 'team' %}<a class="button" href="{{ url_for('manage.edit_team_member') }}">Add team member</a>{% endif %}
+    </div>
   {% elif section == 'fonts' %}<a class="button" href="{{ url_for('manage.edit_font') }}">Add webfont</a>
   {% elif section == 'subscribers' %}<a class="button" href="{{ url_for('manage.import_subscribers') }}">Import CSV</a>{% endif %}
 </div>
@@ -74,6 +80,30 @@
     </form>
     {% else %}<p>No account requests awaiting review.</p>{% endif %}
   </section>
+{% elif section == 'team' %}
+  <section class="panel">
+    <p>Add one profile per team member. Each profile can have one portrait and appears on the public homepage.</p>
+    {% if entries %}
+    <ul class="management-list">
+      {% for entry in entries %}
+      <li>
+        <div class="team-entry">
+          {% if entry.photo_id %}<img src="{{ url_for('public.homepage_image', identifier=entry.photo_id) }}" alt="" loading="lazy">{% endif %}
+          <div>
+            <strong>{{ entry.name }}</strong><span class="metadata">{{ entry.role }}</span>
+            <p>{{ entry.expertise }}</p>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="button outline" href="{{ url_for('manage.edit_team_member', member_id=entry.id) }}"
+            aria-label="Edit profile for {{ entry.name }}">Edit profile</a>
+          <a href="{{ url_for('manage.delete_team_member', member_id=entry.id) }}">Remove</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>No team profiles have been added. If fictional profiles are enabled in Settings, your first profile will replace them on the homepage.</p>{% endif %}
+  </section>
 {% elif section == 'confirm' %}
   <section class="panel narrow">
     <p>{{ text }}</p>
@@ -96,6 +126,7 @@
           <label class="checkbox"><input name="{{ field.name }}" type="checkbox"{% if value %} checked{% endif %}> {{ field.label }}</label>
         {% else %}
           <label for="{{ field.name }}">{{ field.label }}</label>
+          {% if field.preview %}<img class="image-preview" src="{{ url_for('public.homepage_image', identifier=field.preview) }}" alt="Current image">{% endif %}
           {% if field.kind == 'select' %}
             <select id="{{ field.name }}" name="{{ field.name }}" {% if field.required %}required{% endif %}>
               {% if value == "" %}<option value="">Choose {{ field.label|lower }}</option>{% endif %}
@@ -105,7 +136,7 @@
             <textarea id="{{ field.name }}" name="{{ field.name }}" rows="4"{% if field.required %} required{% endif %}{% if field.maximum %} maxlength="{{ field.maximum }}"{% endif %}>{{ value }}</textarea>
           {% else %}
             <input id="{{ field.name }}" name="{{ field.name }}" type="{{ field.kind }}" {% if field.kind not in ['password', 'file'] %}value="{{ value }}"{% endif %}
-              {% if field.kind == 'file' %}accept="{{ '.pdf' if field.name == 'file' and section == 'documents' else '.csv' }}"{% endif %}
+              {% if field.kind == 'file' %}accept="{{ field.accept or ('.pdf' if field.name == 'file' and section == 'documents' else '.csv') }}"{% endif %}
               {% if field.required %}required{% endif %}
               {% if field.maximum is defined %}{{ 'max' if field.kind == 'number' else 'maxlength' }}="{{ field.maximum }}"{% endif %}
               {% if field.minimum is defined %}{{ 'min' if field.kind == 'number' else 'minlength' }}="{{ field.minimum }}"{% endif %}>

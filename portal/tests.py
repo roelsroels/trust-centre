@@ -14,6 +14,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 import pyotp
+from PIL import Image
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 
@@ -91,6 +92,68 @@ class PortalFlows(unittest.TestCase):
             doc = one("SELECT * FROM portal_document")
             revision = one("SELECT * FROM portal_revision")
         return doc["id"], revision["id"]
+
+    def test_manage_homepage_logo_and_team(self):
+        settings = "/manage/settings/"
+        new_member = settings + "team/new/"
+
+        def upload_image():
+            data = io.BytesIO()
+            Image.new("RGBA", (20, 20), (130, 20, 40, 255)).save(data, "PNG")
+            data.seek(0)
+            return data, "image.png"
+
+        self.assertEqual(self.client.get(new_member).status_code, 302)
+        self.sign_in("reader")
+        self.assertEqual(self.client.get(new_member).status_code, 403)
+        self.client = self.app.test_client()
+        self.sign_in("admin", staff=True)
+        self.assertEqual(self.post(settings, {
+            "name": "Trust Centre", "introduction": "Browse our compliance documents.",
+            "team": "Meet the team.", "show_demo_team": "on", "font": "sans",
+            "accent": "#076e65", "ink": "#132a42", "logo_image": upload_image(),
+        }).status_code, 302)
+        fields = {"name": "Alex Example", "role": "Compliance Lead", "expertise": "Policy and audit"}
+        self.assertIn(b"800", self.client.get(new_member).data)
+        multiple = self.post(new_member, {**fields, "photo": [upload_image(), upload_image()]})
+        self.assertIn(b"Choose one portrait per team member.", multiple.data)
+        invalid = self.post(new_member, {**fields, "photo": (io.BytesIO(b"<svg/>"), "fake.png")})
+        self.assertIn(b"Choose a readable PNG", invalid.data)
+        self.assertEqual(self.post(new_member, {**fields, "photo": upload_image()}).status_code, 302)
+        with self.app.app_context():
+            logo = one("SELECT logo_image_id FROM portal_branding")["logo_image_id"]
+            member = one("SELECT * FROM trust_team_member")
+            logo_path = f"/homepage-images/{logo}/"
+            photo_path = f"/homepage-images/{member['photo_id']}/"
+            self.assertIn(self.app.config["BASE_URL"] + logo_path, branded_email("Welcome", "Hello"))
+
+        for index in range(2, 6):
+            result = self.post(new_member, {**fields, "name": f"Team member {index}"})
+            self.assertEqual(result.status_code, 302)
+        self.assertEqual(self.client.get(settings + "team/").data.count(b">Edit profile</a>"), 5)
+        visitor = self.app.test_client()
+        homepage = visitor.get("/").data
+        for item in ("Browse our compliance documents.", "Meet the team.", "Alex Example",
+                     "Compliance Lead", "Policy and audit", logo_path, photo_path):
+            self.assertIn(item.encode(), homepage)
+        self.assertEqual(homepage.count(b'<article class="profile">'), 5)
+        self.assertNotIn(b"Edit team members", homepage)
+        self.assertNotIn(b"Fictional team", homepage)
+        self.assertEqual(visitor.get(logo_path).mimetype, "image/png")
+        self.assertEqual(visitor.get(photo_path).mimetype, "image/jpeg")
+
+        edit = settings + f"team/{member['id']}/"
+        self.assertIn(b"Alex Example", self.client.get(edit).data)
+        update = {**fields, "name": "Alex Updated", "role": "Privacy Lead", "expertise": "Privacy and audit"}
+        self.assertEqual(self.post(edit, update).status_code, 302)
+        homepage = visitor.get("/").data
+        for value in update.values():
+            self.assertIn(value.encode(), homepage)
+        self.assertNotIn(b"Alex Example", homepage)
+        self.assertEqual(visitor.get(photo_path).status_code, 200)
+        self.assertEqual(self.post(edit + "delete/").status_code, 302)
+        self.assertNotIn(b"Alex Updated", visitor.get("/").data)
+        self.assertEqual(visitor.get(photo_path).status_code, 404)
 
     def test_upload_publish_agreement_and_access_request(self):
         self.sign_in("admin", staff=True)

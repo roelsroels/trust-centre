@@ -47,7 +47,7 @@ h2 { font-size: clamp(1.2rem, 3vw, 1.65rem); line-height: 1.2; letter-spacing: -
 .hero h1 { font-size: clamp(2.45rem, 8vw, 4.9rem); }
 .hero p { max-width: 45ch; font-size: 1.18rem; margin-bottom: 1.5rem; }
 .section { margin-top: 2.5rem; }
-.categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
 .category, .row, .panel, .team, dialog {
   background: white; border: 1px solid var(--grey-dark); border-radius: .9rem;
   padding: clamp(1.1rem, 3.5vw, 2rem);
@@ -98,10 +98,11 @@ dialog::backdrop { background: #3f0123b3; }
   display: grid; grid-column: 1 / -1; gap: 1rem; margin-top: .65rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
-.profile { background: var(--white); border: 1px solid var(--grey-dark); border-radius: .75rem; overflow: hidden; }
+.profile { background: var(--white); border: 1px solid var(--grey-dark); border-radius: .75rem; overflow: hidden; overflow-wrap: anywhere; }
 .portrait {
   aspect-ratio: 1.15; background: var(--grey-dark) url("demo/team-portraits.jpg") no-repeat center 24% / 300% auto;
 }
+.team-photo { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .portrait-left { background-position-x: left; }
 .portrait-right { background-position-x: right; }
 .profile > div:not(.portrait) { padding: .9rem 1rem 1rem; }
@@ -127,6 +128,9 @@ dialog::backdrop { background: #3f0123b3; }
 .form-field small { display: block; color: var(--muted); margin-top: .25rem; }
 .management-list { list-style: none; padding: 0; margin: 0; }
 .management-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; padding: .8rem 0; }
+.team-entry { display: flex; gap: .75rem; align-items: flex-start; flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+.team-entry img { width: 3rem; aspect-ratio: 1; object-fit: cover; border-radius: .35rem; }
+.team-entry p { margin: .25rem 0 0; }
 .management-list li + li { border-top: 1px solid var(--grey-dark); }
 .management-list li .metadata { display: block; overflow-wrap: anywhere; }
 .history .manage-form { margin-top: 1rem; }
@@ -149,3 +153,5 @@ body.font-chromatica, body.font-web {
   font-weight: 500;
   letter-spacing: .05em;
 }
+
+.image-preview { display: block; max-width: min(10rem, 100%); max-height: 7rem; object-fit: contain; margin-bottom: .5rem; }

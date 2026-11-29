@@ -71,6 +71,10 @@ Category descriptions, document titles, and teasers are public. Publishing or re
 
 To verify a new installation, publish a sample PDF and try it with a customer account. Check the teaser and access request at a lower tier, agreement acceptance after granting access, and delivery of a password reset and a document update.
 
+### Edit the homepage
+
+Open **Manage → Settings** to update the homepage introduction, team introduction, and site logo. Choose **Edit team members** to add, edit, or remove public profiles with a name, role, short description, and one optional portrait per member. Logos and portraits accept PNG, JPEG, and WebP files up to 5 MB. For portraits, use a square image with the face centred. The recommended size is 800 × 800 pixels. Uploaded images are stored with the portal database.
+
 ## Single sign-on
 
 An Owner can configure one OpenID Connect provider under **Manage → Settings → Single sign-on**. Use the provider’s exact HTTPS issuer URL, register the callback URI shown on the page, and enable authorization code flow with S256 PKCE. Enter the client ID and select the provider’s token endpoint authentication method. Set `SSO_CLIENT_SECRET` in the web service environment and recreate the container before enabling SSO. The secret is kept out of the portal database and management screen.

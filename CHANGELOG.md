@@ -4,6 +4,8 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## Unreleased
 
+- Added homepage editing in Manage → Settings, including logo uploads and team profiles with optional photos.
+
 - Made email addresses the required sign-in names and added the signed-in account to Manage → Accounts. Admins can edit customer accounts. Owners can manage accounts and assign roles, with protection for the last active Owner.
 
 - Show the signed-in username and access tier or administrative role in the header.

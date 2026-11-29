@@ -1,10 +1,11 @@
 import hashlib
 import uuid
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, session, url_for
+from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, send_file, session, url_for
 
 from .db import now, one, rows, run, write
 from .demo.team import TEAM
+from .homepage_images import brand_logo
 from .models import BRANDING, TIERS, Tier
 from .services import absolute, enqueue, invite, private_file
 
@@ -45,8 +46,22 @@ def accepted(doc):
 
 @public.get("/")
 def home():
+    members = rows("SELECT * FROM trust_team_member ORDER BY id")
+    demo = not members and branding()["show_demo_team"]
     return render_template("home.html", categories=rows("SELECT * FROM portal_category ORDER BY name"),
-                           demo_team=TEAM if branding()["show_demo_team"] else ())
+                           team_members=TEAM if demo else members, demo_team=demo)
+
+
+@public.get("/homepage-images/<uuid:identifier>/")
+def homepage_image(identifier):
+    image = one("SELECT mime,content FROM trust_homepage_image WHERE id=?", str(identifier))
+    if not image:
+        abort(404)
+    return Response(image["content"], mimetype=image["mime"])
+
+
+# Expose the shared logo selection to the website templates.
+public.add_app_template_global(brand_logo)
 
 
 @public.get("/library/")

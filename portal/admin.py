@@ -13,6 +13,7 @@ from .account_requests import approve_request, email_address, request_account
 from .auth import hash_password, password_error, reset_message, revoke_sessions
 from .db import now, one, rows, run, write
 from .fonts import STYLES, font_choices, font_url
+from .homepage_images import ACCEPT, prepare_image, save_image
 from .models import BRANDING, TIERS, Tier
 from .services import add_revision, discard, invite, publish, prune, stash_file
 from .sso import AUTH_METHODS, CALLBACK, client as oidc_client, configuration, valid_issuer
@@ -565,14 +566,20 @@ def settings():
                 raise ValueError("Enter six-digit hex colours.")
             if values["font"] not in dict(font_choices()):
                 raise ValueError("Choose a font.")
+            image = prepare_image(request.files.get("logo_image"), logo=True)
+            remove_logo = data.get("remove_logo") == "on"
             with write():
-                current = one("SELECT id FROM portal_branding ORDER BY id LIMIT 1")
+                current = one("SELECT id,logo_image_id FROM portal_branding ORDER BY id LIMIT 1")
+                if image or remove_logo:
+                    values["logo_image_id"] = save_image(image) if image else None
                 if current:
                     run("UPDATE portal_branding SET " + ",".join(f"{key}=?" for key in values) + " WHERE id=?",
                         *values.values(), current["id"])
                 else:
                     run("INSERT INTO portal_branding (" + ",".join(values) + ") VALUES (" +
                         ",".join("?" for _ in values) + ")", *values.values())
+                if current and current["logo_image_id"] and (image or remove_logo):
+                    run("DELETE FROM trust_homepage_image WHERE id=?", current["logo_image_id"])
             flash("Portal settings saved.")
             return redirect(url_for("manage.settings"))
         except ValueError as error:
@@ -580,11 +587,83 @@ def settings():
     return form("Portal settings", "settings", [
         field("name", "Site name", required=True, maximum=100), field("introduction", "Homepage introduction", "textarea"),
         field("team", "Compliance team description", "textarea"), field("show_demo_team", "Show fictional team portraits", "checkbox"),
+        field("logo_image", "Upload logo", "file", accept=ACCEPT,
+              preview=existing["logo_image_id"] if existing else None,
+              help="PNG, JPEG or WebP up to 5 MB. The uploaded logo takes priority over the logo URL."),
+        *([field("remove_logo", "Remove uploaded logo", "checkbox")] if existing and existing["logo_image_id"] else []),
         field("logo_url", "Logo URL", "url", maximum=200), field("accent", "Accent colour", "color"),
         field("ink", "Text colour", "color"), field("font", "Font", "select",
               choices=font_choices()),
         field("access_inbox", "Email for access requests", "email", maximum=254),
     ], values=dict(existing) if existing else BRANDING)
+
+
+@manage.get("/settings/team/")
+def team():
+    return page("Homepage team", "team", entries=rows("SELECT * FROM trust_team_member ORDER BY id"))
+
+
+@manage.route("/settings/team/new/", methods=["GET", "POST"])
+@manage.route("/settings/team/<int:member_id>/", methods=["GET", "POST"])
+def edit_team_member(member_id=None):
+    query = "SELECT * FROM trust_team_member WHERE id=?"
+    member = selected(query, member_id) if member_id is not None else None
+    limits = (("name", "Name", 100), ("role", "Role", 100), ("expertise", "Short description", 500))
+    if request.method == "POST":
+        try:
+            values = [request.form.get(key, "").strip() for key, _, _ in limits]
+            for value, (_, label, maximum) in zip(values, limits):
+                if not 1 <= len(value) <= maximum:
+                    raise ValueError(f"{label} must be between 1 and {maximum} characters.")
+            photos = [upload for upload in request.files.getlist("photo") if upload]
+            if len(photos) > 1:
+                raise ValueError("Choose one portrait per team member.")
+            image = prepare_image(photos[0] if photos else None)
+            with write():
+                current = selected(query, member_id) if member else None
+                old_photo = current["photo_id"] if current else None
+                if image:
+                    photo = save_image(image)
+                else:
+                    photo = None if request.form.get("remove_photo") == "on" else old_photo
+                if current:
+                    run("UPDATE trust_team_member SET name=?,role=?,expertise=?,photo_id=? WHERE id=?",
+                        *values, photo, member_id)
+                else:
+                    run("INSERT INTO trust_team_member(name,role,expertise,photo_id) VALUES (?,?,?,?)",
+                        *values, photo)
+                if old_photo and old_photo != photo:
+                    run("DELETE FROM trust_homepage_image WHERE id=?", old_photo)
+            flash("Team profile saved.")
+            return redirect(url_for("manage.team"))
+        except ValueError as error:
+            flash(str(error))
+    photo = member["photo_id"] if member else None
+    fields = [field(key, label, "textarea" if key == "expertise" else "text", required=True, maximum=maximum)
+              for key, label, maximum in limits]
+    fields.append(field("photo", "Portrait (optional)", "file", accept=ACCEPT, preview=photo,
+                        help="Upload one JPEG, PNG or WebP image, up to 5 MB. Use a square photo "
+                             "(800 × 800 px recommended) with the face centred."))
+    if photo:
+        fields.append(field("remove_photo", "Remove current photo", "checkbox"))
+    return form("Edit team profile" if member else "Add team profile", "team_form", fields,
+                values=dict(member) if member else None)
+
+
+@manage.route("/settings/team/<int:member_id>/delete/", methods=["GET", "POST"])
+def delete_team_member(member_id):
+    query = "SELECT * FROM trust_team_member WHERE id=?"
+    if request.method == "POST":
+        with write():
+            member = selected(query, member_id)
+            run("DELETE FROM trust_team_member WHERE id=?", member_id)
+            if member["photo_id"]:
+                run("DELETE FROM trust_homepage_image WHERE id=?", member["photo_id"])
+        flash("Team profile removed.")
+        return redirect(url_for("manage.team"))
+    member = selected(query, member_id)
+    return page("Remove team profile", "confirm", text=f"Remove {member['name']} from the homepage?",
+                label="Remove profile", back=url_for("manage.team"))
 
 
 @manage.get("/settings/fonts/")

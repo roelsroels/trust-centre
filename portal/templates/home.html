@@ -19,13 +19,20 @@
 </section>
 {% endif %}
 <section class="section team">
-  <h2>Compliance team</h2>
+  <div class="row">
+    <h2>Compliance team</h2>
+    {% if staff %}<a href="{{ url_for('manage.team') }}">Edit team members</a>{% endif %}
+  </div>
   <div class="preserve-lines">{{ brand.team }}</div>
-  {% if demo_team %}
+  {% if team_members %}
   <div class="team-profiles">
-    {% for member in demo_team %}
+    {% for member in team_members %}
     <article class="profile">
+      {% if demo_team %}
       <div class="portrait portrait-{{ member.portrait }}" aria-hidden="true"></div>
+      {% elif member.photo_id %}
+      <img class="team-photo" src="{{ url_for('public.homepage_image', identifier=member.photo_id) }}" alt="" loading="lazy">
+      {% endif %}
       <div>
         <h3>{{ member.name }}</h3>
         <p class="role">{{ member.role }}</p>
@@ -34,7 +41,7 @@
     </article>
     {% endfor %}
   </div>
-  <p class="demo-note">Fictional team · AI-generated portraits</p>
+  {% if demo_team %}<p class="demo-note">Fictional team · AI-generated portraits</p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

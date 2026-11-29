@@ -77,3 +77,16 @@ CREATE TABLE IF NOT EXISTS trust_session (
 );
 CREATE INDEX IF NOT EXISTS trust_session_account ON trust_session(account_id);
 CREATE INDEX IF NOT EXISTS trust_session_expiry ON trust_session(expires);
+
+CREATE TABLE IF NOT EXISTS trust_homepage_image (
+    id TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    content BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trust_team_member (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    expertise TEXT NOT NULL,
+    photo_id TEXT REFERENCES trust_homepage_image(id) ON DELETE SET NULL
+);

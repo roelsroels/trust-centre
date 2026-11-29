@@ -1,10 +1,10 @@
 import re
-from urllib.parse import urlsplit
 
 from flask import current_app
 
 from .db import one
 from .fonts import faces
+from .homepage_images import brand_logo
 from .models import BRANDING, button_text
 
 SYSTEM_FONTS = {
@@ -47,11 +47,9 @@ def branded_email(subject, body):
     brand = one("SELECT * FROM portal_branding ORDER BY id LIMIT 1") or BRANDING
     accent = brand["accent"] if re.fullmatch(r"#[0-9a-fA-F]{6}", brand["accent"]) else BRANDING["accent"]
     ink = brand["ink"] if re.fullmatch(r"#[0-9a-fA-F]{6}", brand["ink"]) else BRANDING["ink"]
-    try:
-        logo = urlsplit(brand["logo_url"])
-        logo_url = brand["logo_url"] if logo.scheme == "https" and logo.hostname and not logo.username else ""
-    except ValueError:
-        logo_url = ""
+    logo_url = brand_logo(brand)
+    if logo_url.startswith("/"):
+        logo_url = current_app.config["BASE_URL"] + logo_url
     font = brand["font"]
     template = current_app.jinja_env.get_template("email.html")
     return template.render(
