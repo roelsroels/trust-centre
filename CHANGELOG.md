@@ -2,7 +2,7 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
-## Unreleased
+## [v1.1](https://github.com/roelsroels/trust-centre/releases/tag/v1.1) · 2026-11-29
 
 - Added homepage editing in Manage → Settings, including logo uploads and team profiles with optional photos.
 
