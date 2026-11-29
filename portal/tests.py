@@ -275,6 +275,19 @@ class PortalFlows(unittest.TestCase):
         challenge = self.post("/account/login/", {"username": "admin", "password": PASSWORD})
         self.assertIn("/account/authenticator/", challenge.location)
 
+    def test_deleted_admin_loses_access_from_an_open_session(self):
+        self.sign_in("admin", staff=True)
+        admin_browser = self.client
+        self.assertIn(b'manage-session.js', admin_browser.get("/manage/").data)
+        self.assertEqual(admin_browser.get("/manage/session/").json, {"account": self.admin})
+        self.client = self.app.test_client()
+        self.sign_in("owner", staff=True)
+        self.assertEqual(self.post(f"/manage/accounts/{self.admin}/delete/").status_code, 302)
+        self.assertEqual(admin_browser.get("/manage/session/").status_code, 401)
+        self.assertIn("/account/login/", admin_browser.get("/manage/").location)
+        with self.app.app_context():
+            self.assertIsNone(one("SELECT sid_hash FROM trust_session WHERE account_id=?", self.admin))
+
     def test_legacy_cookie_requires_a_fresh_sign_in(self):
         with self.app.app_context():
             account = one("SELECT * FROM portal_account WHERE id=?", self.admin)

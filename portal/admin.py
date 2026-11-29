@@ -23,6 +23,8 @@ manage = Blueprint("manage", __name__, url_prefix="/manage")
 
 @manage.before_request
 def staff_only():
+    if request.endpoint == "manage.session_status" and not g.staff:
+        abort(401)
     if not g.user:
         return redirect(url_for("auth.login", next=request.path))
     if g.user["is_staff"] and not g.staff:
@@ -49,6 +51,11 @@ def form(title, section, fields, *, values=None, action=None, label="Save", obj=
 
 def field(name, label, kind="text", **options):
     return {"name": name, "label": label, "kind": kind, **options}
+
+
+@manage.get("/session/")
+def session_status():
+    return {"account": g.user["id"]}
 
 
 @manage.get("/")
