@@ -19,7 +19,7 @@ cd trust-centre
 ```
 
 1. Copy `.env.example` to `.env` and run `chmod 600 .env`. Generate a secret with `openssl rand -hex 48` and set `SECRET_KEY`. Set `BASE_URL` to your HTTPS origin, with no path. Set `PORTAL_PORT` if port 8000 is already in use.
-2. Configure `SMTP_HOST`, `SMTP_PORT`, and `FROM_EMAIL`, plus `SMTP_USER` and `SMTP_PASSWORD` if your server requires authentication. For submission on port 587, use `SMTP_TLS=1` and `SMTP_SSL=0`. If SMTP runs on the Docker host, use a hostname that the containers can reach and that matches its TLS certificate.
+2. Configure `SMTP_HOST`, `SMTP_PORT`, and `FROM_EMAIL`, plus `SMTP_USER` and `SMTP_PASSWORD` if your server requires authentication. If your SMTP relay allows unauthenticated connections from an allowlisted source IP address or CIDR range, leave both credentials blank and allowlist the source address or range the relay sees for the portal containers. For submission on port 587, use `SMTP_TLS=1` and `SMTP_SSL=0`. If SMTP runs on the Docker host, use a hostname that the containers can reach and that matches its TLS certificate.
 3. Build and start both services.
 
    ```sh
