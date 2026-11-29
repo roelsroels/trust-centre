@@ -28,7 +28,7 @@
           {% if sso_enabled %}<a href="{{ url_for('sso.connection') }}">Single sign-on</a>{% endif %}
           {% if user.is_staff %}<a href="{{ url_for('manage.index') }}">Manage</a>{% endif %}
           <div class="account-summary">
-            <span class="account-name">{{ user.username }}</span>
+            <span class="account-name">{{ user.email }}</span>
             <span class="pill">{% if staff %}{{ 'Owner' if user.is_superuser else 'Admin' }}{% else %}{{ tiers[user.tier] }} access{% endif %}</span>
           </div>
           <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button class="outline" type="submit">Sign out</button></form>

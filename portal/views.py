@@ -139,7 +139,7 @@ def request_access(pk):
                              VALUES (?,?,?,?,NULL)""", g.user["id"], pk, doc["minimum_tier"], now()).rowcount
             if created:
                 enqueue(inbox, "Trust Centre access request",
-                        f"{g.user['username']} ({g.user['email']}) requested {TIERS[doc['minimum_tier']]} access "
+                        f"{g.user['email']} requested {TIERS[doc['minimum_tier']]} access "
                         f"for {doc['title']}.\n\n{absolute(url_for('public.document_page', pk=pk))}")
             flash("Your access request has been submitted.")
     return redirect(url_for("public.document_page", pk=pk))

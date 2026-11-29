@@ -144,7 +144,7 @@ def connection():
     linked = one("SELECT account_id FROM trust_sso_identity WHERE issuer=? AND account_id=?",
                  config["issuer"], g.user["id"])
     if request.method == "POST":
-        if not limit("sso-link", g.user["username"]):
+        if not limit("sso-link", g.user["email"]):
             abort(429)
         if not verify_password(g.user["password"], request.form.get("password", "")):
             flash("Enter your current Trust Centre password to continue.")

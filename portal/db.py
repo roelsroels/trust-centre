@@ -96,6 +96,15 @@ def initialize():
             run("""ALTER TABLE portal_account ADD COLUMN require_admin_mfa INTEGER NOT NULL DEFAULT 1
                    CHECK (require_admin_mfa IN (0,1))""")
             run("UPDATE trust_installed SET version=7")
+        if one("SELECT version FROM trust_installed")["version"] < 8:
+            if one("SELECT id FROM portal_account WHERE length(trim(email))=0 LIMIT 1") or one("""
+                SELECT 1 FROM portal_account GROUP BY trim(email) COLLATE NOCASE HAVING count(*)>1 LIMIT 1
+            """):
+                raise RuntimeError("Account emails must be non-empty and unique before upgrading to email sign-in.")
+            run("UPDATE portal_account SET username=char(0) || id")
+            run("UPDATE portal_account SET username=trim(email),email=trim(email)")
+            run("CREATE UNIQUE INDEX trust_account_email_signin ON portal_account(email COLLATE NOCASE)")
+            run("UPDATE trust_installed SET version=8")
         run("""INSERT OR IGNORE INTO trust_font(key,name,regular,medium,italic,medium_italic)
                VALUES ('chromatica','Chromatica','','','','')""")
 

@@ -48,7 +48,7 @@ class PortalFlows(unittest.TestCase):
         encoded = f"pbkdf2_sha256$4000${salt}${base64.b64encode(legacy).decode()}"
         identifier = run("""INSERT INTO portal_account(username,email,password,tier,is_staff,is_active,is_superuser,
                             first_name,last_name,date_joined) VALUES (?,?,?,10,?,1,?,'','',?)""",
-                         username, f"{username}@example.com", encoded, staff, owner, now()).lastrowid
+                         f"{username}@example.com", f"{username}@example.com", encoded, staff, owner, now()).lastrowid
         if staff:
             key = hashlib.sha256(username.encode()).digest()[:20]
             run("""INSERT INTO otp_totp_totpdevice(name,confirmed,key,step,t0,digits,tolerance,drift,last_t,user_id,
@@ -65,7 +65,7 @@ class PortalFlows(unittest.TestCase):
         path = "/account/login/"
         if target:
             path += f"?next={target}"
-        fields = {"username": username, "password": PASSWORD}
+        fields = {"email": f"{username}@example.com", "password": PASSWORD}
         result = self.post(path, fields)
         self.assertEqual(result.status_code, 302, result.data[:2600])
         if staff:
@@ -236,17 +236,52 @@ class PortalFlows(unittest.TestCase):
         self.assertEqual(self.client.get(f"/manage/accounts/{self.admin}/").status_code, 404)
         account = f"/manage/accounts/{self.reader}/"
         self.assertEqual(self.client.post(account).status_code, 400)
-        self.assertNotIn(b'name="is_staff"', self.client.get(account).data)
-        data = {"username": "reader", "email": "reader@example.com", "tier": 20, "is_active": "on", "is_staff": "on"}
+        self.assertNotIn(b'name="role"', self.client.get(account).data)
+        data = {"username": "reader", "email": "reader@example.com", "tier": 20, "is_active": "on", "role": "admin"}
         self.assertEqual(self.post(account, data).status_code, 302)
         with self.app.app_context():
             self.assertEqual(one("SELECT is_staff,tier FROM portal_account WHERE id=?", self.reader)["is_staff"], 0)
         self.post("/account/logout/", source="/")
         self.sign_in("owner", staff=True, target="/manage/")
-        self.assertIn(b'name="is_staff"', self.client.get(account).data)
+        self.assertIn(b'name="role"', self.client.get(account).data)
         self.assertEqual(self.post(account, data).status_code, 302)
         with self.app.app_context():
             self.assertEqual(one("SELECT is_staff FROM portal_account WHERE id=?", self.reader)["is_staff"], 1)
+
+    def test_accounts_show_self_and_protect_the_last_owner(self):
+        with self.app.app_context():
+            other_admin = self.account("other-admin", staff=True)
+        self.sign_in("admin", staff=True)
+        listing = self.client.get("/manage/accounts/").data
+        self.assertIn(b"admin@example.com</strong>", listing)
+        self.assertIn(b">You</span>", listing)
+        self.assertIn(b"View only", listing)
+        self.assertIn(b"other-admin@example.com</strong>", listing)
+        self.assertEqual(self.client.get(f"/manage/accounts/{other_admin}/").status_code, 404)
+        own = f"/manage/accounts/{self.admin}/"
+        payload = {"email": "changed@example.com", "tier": 30, "role": "owner", "is_active": "on"}
+        self.assertEqual(self.post(own, payload, source="/manage/accounts/").status_code, 404)
+        self.assertEqual(self.post(own + "reset/", source="/manage/accounts/").status_code, 404)
+        self.assertEqual(self.post(own + "delete/", source="/manage/accounts/").status_code, 404)
+        self.post("/account/logout/", source="/")
+        self.sign_in("owner", staff=True)
+        owner = f"/manage/accounts/{self.owner}/"
+        self.assertIn(b'href="' + owner.encode() + b'"', self.client.get("/manage/accounts/").data)
+        existing = {"email": "owner@example.com", "tier": 30, "role": "owner", "is_active": "on"}
+        self.assertEqual(self.post(owner, existing).status_code, 302)
+        self.assertIn(b"Keep at least one active Owner account.", self.post(owner, {**existing, "role": "admin"}).data)
+        self.assertEqual(self.post(owner + "delete/").location, owner)
+        self.assertEqual(self.post(own, {**payload, "email": "admin@example.com"}).status_code, 302)
+        self.assertEqual(self.post(owner, {**existing, "role": "admin"}).location, "/account/login/")
+        with self.app.app_context():
+            self.assertEqual(one("SELECT is_superuser FROM portal_account WHERE id=?", self.admin)["is_superuser"], 1)
+            self.assertEqual(one("SELECT is_superuser FROM portal_account WHERE id=?", self.owner)["is_superuser"], 0)
+
+    def test_login_uses_email_and_accepts_address_case_variations(self):
+        self.assertIn(b"Check your email address and password",
+                      self.post("/account/login/", {"email": "reader", "password": PASSWORD}).data)
+        reply = self.post("/account/login/", {"email": "Reader@Example.COM", "password": PASSWORD})
+        self.assertEqual(reply.location, "/library/")
 
     def test_owner_can_change_admin_mfa_and_revokes_existing_sessions(self):
         target = f"/manage/accounts/{self.admin}/mfa/"
@@ -272,7 +307,7 @@ class PortalFlows(unittest.TestCase):
         self.assertEqual(self.post(target, {"require_admin_mfa": "1"}, source=edit).status_code, 302)
         self.assertIn("/account/login/", admin_browser.get("/manage/").location)
         self.client = admin_browser
-        challenge = self.post("/account/login/", {"username": "admin", "password": PASSWORD})
+        challenge = self.post("/account/login/", {"email": "admin@example.com", "password": PASSWORD})
         self.assertIn("/account/authenticator/", challenge.location)
 
     def test_deleted_admin_loses_access_from_an_open_session(self):
@@ -292,7 +327,7 @@ class PortalFlows(unittest.TestCase):
         self.assertNotIn(b'class="account-summary"', self.client.get("/").data)
         self.sign_in("reader")
         home = self.client.get("/").data
-        self.assertIn(b'class="account-name">reader</span>', home)
+        self.assertIn(b'class="account-name">reader@example.com</span>', home)
         self.assertIn(b'>Basic access</span>', home)
         self.post("/account/logout/", source="/")
         self.sign_in("admin", staff=True)
@@ -373,7 +408,7 @@ class PortalFlows(unittest.TestCase):
         self.client.get(link)
         self.assertIn(b"expired or already been used", self.client.get(start.location).data)
         self.assertEqual(stale.get("/notifications/").status_code, 302)
-        response = self.post("/account/login/", {"username": "reader", "password": password})
+        response = self.post("/account/login/", {"email": "reader@example.com", "password": password})
         self.assertEqual(response.status_code, 302)
 
     def test_smtp_message_wire_format(self):
@@ -504,8 +539,8 @@ class PortalFlows(unittest.TestCase):
             self.assertEqual(len(rows("SELECT id FROM portal_outgoingmail WHERE setup_account_id IS NOT NULL")), 2)
         self.post(review + "review/", {"selected": ids, "action": "approve"}, source=review)
         self.post("/account/logout/", source="/")
-        denied = self.post("/account/login/", {"username": customer["username"], "password": PASSWORD})
-        self.assertIn(b"Check your username and password", denied.data)
+        denied = self.post("/account/login/", {"email": customer["email"], "password": PASSWORD})
+        self.assertIn(b"Check your email address and password", denied.data)
         with patch("portal.auth.send") as send:
             result = self.app.test_cli_runner().invoke(args=["send_queue"])
             self.assertEqual(result.exit_code, 0, result.output)
@@ -519,7 +554,7 @@ class PortalFlows(unittest.TestCase):
         self.assertEqual(self.post(start.location, {"password": password, "confirmation": password}).status_code, 302)
         self.client.get(link)
         self.assertIn(b"expired or already been used", self.client.get(start.location).data)
-        signed_in = self.post("/account/login/", {"username": customer["username"], "password": password})
+        signed_in = self.post("/account/login/", {"email": customer["email"], "password": password})
         self.assertEqual(signed_in.location, "/library/")
 
     def test_csv_confirmation_and_publish_notifications(self):

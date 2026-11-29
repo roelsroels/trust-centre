@@ -161,12 +161,12 @@ def login():
             return redirect(url_for("auth.authenticator", next=target))
         return redirect(target)
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
-        if not limit("login", username):
+        if not limit("login", email):
             abort(429)
-        user = one("SELECT * FROM portal_account WHERE username=? AND is_active=1", username)
-        # A dummy hash keeps an unknown username on the same expensive path.
+        user = one("SELECT * FROM portal_account WHERE email=? COLLATE NOCASE AND is_active=1", email)
+        # A dummy hash keeps an unknown email on the same expensive path.
         valid = verify_password(user["password"] if user else current_app.config["DUMMY_PASSWORD"], password)
         if user and valid:
             with write():
@@ -174,7 +174,7 @@ def login():
                 if refreshed and signature(refreshed) == signature(user):
                     return finish_login(refreshed, target)
         session.pop("mfa_pending", None)
-        flash("Check your username and password.")
+        flash("Check your email address and password.")
     return render_template("sign_in.html", target=target)
 
 
@@ -196,7 +196,7 @@ def authenticator():
         session.clear()
         return redirect(url_for("auth.login", next=target))
     if request.method == "POST":
-        if not limit("authenticator", account["username"]):
+        if not limit("authenticator", account["email"]):
             abort(429)
         with write():
             account = one("SELECT * FROM portal_account WHERE id=? AND is_active=1 AND is_staff=1", identifier)
@@ -259,7 +259,7 @@ def reset_link(account):
 def reset_message(account):
     if account["password"].startswith("!setup:"):
         send(account["email"], "Set up your Trust Centre account",
-             f"Your Trust Centre account has been approved. Your username is {account['username']}.\n\n"
+             f"Your Trust Centre account has been approved. Sign in with {account['email']} after choosing your password.\n\n"
              f"Choose your password within one hour:\n\n{reset_link(account)}\n\n"
              "If you did not request an account, you can ignore this email.")
         return

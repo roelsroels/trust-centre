@@ -7,7 +7,7 @@ import uuid
 import requests
 from urllib.parse import urlsplit
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 
 from .account_requests import approve_request, email_address, request_account
 from .auth import hash_password, password_error, reset_message, revoke_sessions
@@ -147,7 +147,7 @@ def edit_document(identifier=None):
     if not doc:
         fields += [field("revision", "Version label", maximum=60, required=True), field("file", "PDF", "file", required=True)]
     revisions = rows("SELECT * FROM portal_revision WHERE document_id=? ORDER BY created DESC,id DESC", identifier) if doc else []
-    acceptances = rows("""SELECT a.*,u.username FROM portal_acceptance a LEFT JOIN portal_account u ON u.id=a.user_id
+    acceptances = rows("""SELECT a.*,u.email FROM portal_acceptance a LEFT JOIN portal_account u ON u.id=a.user_id
                           WHERE document_id=? ORDER BY accepted DESC""", identifier) if doc else []
     return form(doc["title"] if doc else "Add a document", "documents", fields, obj=doc,
                 values=dict(doc) if doc else {"retain_previous": 3, "minimum_tier": 10, "revision": "1.0"},
@@ -262,24 +262,37 @@ def delete_category(identifier):
                 back=url_for("manage.edit_category", identifier=identifier))
 
 
+def can_manage_account(account):
+    return bool(g.user["is_superuser"] or (
+        account["id"] != g.user["id"] and not account["is_staff"] and not account["is_superuser"]
+    ))
+
+
 def manageable_account(identifier):
-    account = one("""SELECT * FROM portal_account WHERE id=? AND is_superuser=0
-                     AND (is_staff=0 OR ?=1)""", identifier, g.user["is_superuser"])
-    if not account:
+    account = one("SELECT * FROM portal_account WHERE id=?", identifier)
+    if not account or not can_manage_account(account):
         abort(404)
     return account
+
+
+def last_active_owner(account):
+    return bool(account["is_superuser"] and account["is_active"] and not one("""
+        SELECT id FROM portal_account WHERE is_superuser=1 AND is_staff=1 AND is_active=1 AND id<>? LIMIT 1
+    """, account["id"]))
 
 
 @manage.get("/accounts/")
 def accounts():
     query = request.args.get("q", "").strip()[:150]
-    return page("Accounts", "accounts", search=query, entries=rows("""
-        SELECT a.*, COALESCE(r.company,'') AS company FROM portal_account a
-        LEFT JOIN trust_account_request r ON r.account_id=a.id
-        WHERE a.is_superuser=0 AND (a.is_staff=0 OR ?=1)
-        AND (instr(lower(a.username || ' ' || a.email || ' ' || COALESCE(r.company,'')),lower(?))>0 OR ?='')
-        ORDER BY a.username
-    """, g.user["is_superuser"], query, query))
+    entries = rows("""
+        SELECT a.id,a.email,a.is_staff,a.is_superuser,a.is_active,a.tier,COALESCE(r.company,'') AS company
+        FROM portal_account a LEFT JOIN trust_account_request r ON r.account_id=a.id
+        WHERE (a.is_superuser=0 OR ?=1 OR a.id=?)
+        AND (instr(lower(a.email || ' ' || COALESCE(r.company,'')),lower(?))>0 OR ?='')
+        ORDER BY a.id<>?,a.email COLLATE NOCASE
+    """, g.user["is_superuser"], g.user["id"], query, query, g.user["id"])
+    return page("Accounts", "accounts", search=query,
+                entries=[dict(entry, editable=can_manage_account(entry)) for entry in entries])
 
 
 @manage.get("/accounts/requests/")
@@ -360,50 +373,64 @@ def edit_account(identifier=None):
     account = manageable_account(identifier) if identifier else None
     if request.method == "POST":
         data = request.form
-        username, tier = data.get("username", "").strip(), data.get("tier", type=int)
+        tier = data.get("tier", type=int)
         try:
             email = email_address(data.get("email", ""))
-            if not re.fullmatch(r"[\w.@+-]{1,150}", username) or tier not in TIERS:
-                raise ValueError("Use a valid username and select a customer access level.")
-            staff = int(data.get("is_staff") == "on" and g.user["is_superuser"])
+            if tier not in TIERS:
+                raise ValueError("Select a customer access level.")
+            role = data.get("role", "") if g.user["is_superuser"] else "customer"
+            if role not in {"customer", "admin", "owner"}:
+                raise ValueError("Select a valid account role.")
+            staff = int(role in {"admin", "owner"})
+            owner = int(role == "owner")
             active = int(data.get("is_active") == "on")
             if account:
                 with write():
                     latest = manageable_account(identifier)
-                    run("""UPDATE portal_account SET username=?,email=?,tier=?,is_active=?,is_staff=?
-                           WHERE id=?""", username, email, tier, active, staff, identifier)
-                    if (latest["is_staff"], latest["is_active"], latest["email"]) != (staff, active, email):
+                    if (not owner or not active) and last_active_owner(latest):
+                        raise ValueError("Keep at least one active Owner account.")
+                    run("""UPDATE portal_account SET username=?,email=?,tier=?,is_active=?,is_staff=?,is_superuser=?
+                           WHERE id=?""", email, email, tier, active, staff, owner, identifier)
+                    role_changed = (latest["is_staff"], latest["is_superuser"]) != (staff, owner)
+                    revoke = role_changed or (latest["is_active"], latest["email"]) != (active, email)
+                    if revoke:
                         run("UPDATE portal_account SET auth_generation=auth_generation+1 WHERE id=?", identifier)
                         revoke_sessions(identifier)
-                    if latest["is_staff"] != staff:
+                    if role_changed:
                         run("UPDATE portal_account SET require_admin_mfa=1 WHERE id=?", identifier)
                     if latest["is_staff"] and not staff:
                         run("DELETE FROM otp_totp_totpdevice WHERE user_id=?", identifier)
+                if revoke and identifier == g.user["id"]:
+                    session.clear()
+                    flash("Account saved. Sign in again to continue.")
+                    return redirect(url_for("auth.login"))
             else:
                 password = data.get("password", "")
                 if error := password_error(password):
                     raise ValueError(error)
                 identifier = run("""INSERT INTO portal_account(username,email,password,tier,is_staff,is_active,
-                                   is_superuser,first_name,last_name,date_joined) VALUES (?,?,?,?,?,?,0,'','',?)""",
-                                 username, email, hash_password(password), tier, staff, active, now()).lastrowid
+                                   is_superuser,first_name,last_name,date_joined) VALUES (?,?,?,?,?,?,?,'','',?)""",
+                                 email, email, hash_password(password), tier, staff, active, owner, now()).lastrowid
             flash("Account saved.")
             return redirect(url_for("manage.edit_account", identifier=identifier))
         except sqlite3.IntegrityError:
-            flash("That username or email address is already in use.")
+            flash("That email address is already in use.")
         except ValueError as error:
             flash(str(error))
     fields = [
-        field("username", "Username", required=True, maximum=150),
         field("email", "Email address", "email", required=True, maximum=254),
         field("tier", "Customer access level", "select", choices=TIERS.items(), required=True),
         field("is_active", "Account enabled", "checkbox"),
     ]
     if g.user["is_superuser"]:
-        fields.append(field("is_staff", "Administrator", "checkbox", help="New administrators require an authenticator by default."))
+        fields.append(field("role", "Account role", "select", required=True,
+                            choices=[("customer", "Customer"), ("admin", "Admin"), ("owner", "Owner")],
+                            help="New admins and Owners require an authenticator before signing in."))
     if not account:
         fields.append(field("password", "Temporary password", "password", required=True, minimum=12, maximum=1024))
-    return form("Edit account" if account else "Add an account", "account_form", fields, obj=account,
-                values=dict(account) if account else {"is_active": True, "tier": 10})
+    values = dict(account) if account else {"is_active": True, "tier": 10}
+    values["role"] = "owner" if values.get("is_superuser") else "admin" if values.get("is_staff") else "customer"
+    return form("Edit account" if account else "Add an account", "account_form", fields, obj=account, values=values)
 
 
 @manage.post("/accounts/<int:identifier>/mfa/")
@@ -415,7 +442,7 @@ def configure_admin_mfa(identifier):
         abort(400)
     with write():
         account = manageable_account(identifier)
-        if not account["is_staff"]:
+        if not account["is_staff"] or account["is_superuser"]:
             abort(404)
         if account["require_admin_mfa"] != int(policy):
             run("""UPDATE portal_account SET require_admin_mfa=?,auth_generation=auth_generation+1
@@ -445,7 +472,10 @@ def delete_account(identifier):
     account = manageable_account(identifier)
     if request.method == "POST":
         with write():
-            manageable_account(identifier)
+            latest = manageable_account(identifier)
+            if last_active_owner(latest):
+                flash("Keep at least one active Owner account.")
+                return redirect(url_for("manage.edit_account", identifier=identifier))
             run("UPDATE portal_acceptance SET user_id=NULL WHERE user_id=?", identifier)
             run("DELETE FROM portal_accessrequest WHERE user_id=?", identifier)
             run("DELETE FROM otp_totp_totpdevice WHERE user_id=?", identifier)
@@ -455,16 +485,20 @@ def delete_account(identifier):
                     run(f"DELETE FROM {table} WHERE {column}=?", identifier)
             run("DELETE FROM trust_account_request WHERE account_id=?", identifier)
             run("DELETE FROM portal_account WHERE id=?", identifier)
+        if identifier == g.user["id"]:
+            session.clear()
+            flash("Account deleted.")
+            return redirect(url_for("auth.login"))
         flash("Account deleted.")
         return redirect(url_for("manage.accounts"))
-    return page("Delete account", "confirm", text=f"Permanently delete {account['username']}?",
+    return page("Delete account", "confirm", text=f"Permanently delete {account['email']}?",
                 label="Delete account", back=url_for("manage.edit_account", identifier=identifier))
 
 
 @manage.get("/requests/")
 def requests():
     return page("Access requests", "requests", entries=rows("""
-        SELECT r.*,a.username,a.email,d.title FROM portal_accessrequest r
+        SELECT r.*,a.email,d.title FROM portal_accessrequest r
         JOIN portal_account a ON a.id=r.user_id JOIN portal_document d ON d.id=r.document_id
         ORDER BY r.handled IS NOT NULL,r.requested DESC
     """))

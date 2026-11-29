@@ -142,13 +142,13 @@
     </section>
     {% if acceptances %}<section class="section panel"><h2>Agreement acceptances</h2>
       <ul class="management-list">{% for acceptance in acceptances %}
-        <li><details><summary>{{ acceptance.username or 'Deleted account' }} · {{ acceptance.accepted|shortdate }}</summary>
+        <li><details><summary>{{ acceptance.email or 'Deleted account' }} · {{ acceptance.accepted|shortdate }}</summary>
         <p class="preserve-lines">{{ acceptance.text }}</p></details></li>
       {% endfor %}</ul>
     </section>{% endif %}
     <div class="section"><a href="{{ url_for('manage.delete_document', identifier=obj.id) }}">Delete document</a></div>
   {% elif obj and section == 'account_form' %}
-    {% if obj.is_staff and user.is_superuser %}
+    {% if obj.is_staff and not obj.is_superuser and user.is_superuser %}
     <section class="section panel" id="admin-mfa">
       <h2>Administrator MFA</h2>
       <p>Changing this setting signs this administrator out. Owners always use an authenticator.</p>
@@ -190,10 +190,12 @@
         <div><strong>{{ entry.name }}</strong><span class="metadata">{{ entry.description }}</span></div>
         <a class="button outline" href="{{ url_for('manage.edit_category', identifier=entry.id) }}">Edit category</a>
       {% elif section == 'accounts' %}
-        <div><strong>{{ entry.username }}</strong><span class="metadata">{{ entry.email }}{% if entry.company %} · {{ entry.company }}{% endif %} · {{ 'Admin' if entry.is_staff else tiers[entry.tier] }}{% if not entry.is_active %} · Disabled{% endif %}</span></div>
-        <a class="button outline" href="{{ url_for('manage.edit_account', identifier=entry.id) }}">Edit account</a>
+        <div><strong>{{ entry.email }}</strong> {% if entry.id == user.id %}<span class="pill">You</span>{% endif %}
+          <span class="metadata">{{ 'Owner' if entry.is_superuser else 'Admin' if entry.is_staff else tiers[entry.tier] }}{% if entry.company %} · {{ entry.company }}{% endif %}{% if not entry.is_active %} · Disabled{% endif %}</span></div>
+        {% if entry.editable %}<a class="button outline" href="{{ url_for('manage.edit_account', identifier=entry.id) }}">Edit account</a>
+        {% else %}<span class="metadata">View only</span>{% endif %}
       {% elif section == 'requests' %}
-        <div><strong>{{ entry.username }} · {{ entry.title }}</strong><span class="metadata">{{ entry.email }} · {{ tiers[entry.tier] }} requested · {{ entry.requested|shortdate }}</span></div>
+        <div><strong>{{ entry.email }} · {{ entry.title }}</strong><span class="metadata"> {{ tiers[entry.tier] }} requested · {{ entry.requested|shortdate }}</span></div>
         {% if entry.handled %}<span class="pill">Handled</span>{% else %}
           <div class="actions"><a href="{{ url_for('manage.edit_account', identifier=entry.user_id) }}">Review account</a>
           <form method="post" action="{{ url_for('manage.handle_request', identifier=entry.id) }}">{{ csrf() }}<button class="outline">Mark handled</button></form></div>

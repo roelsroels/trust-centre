@@ -20,27 +20,26 @@ def register_commands(app):
         initialize()
 
     @app.cli.command("createsuperuser")
-    @click.option("--username", prompt=True)
     @click.option("--email", prompt=True)
     @click.password_option()
-    def create_owner(username, email, password):
+    def create_owner(email, password):
         if error := password_error(password):
             raise click.ClickException(error)
         try:
             email = email_address(email)
         except ValueError as error:
             raise click.ClickException(str(error)) from error
-        if one("SELECT id FROM portal_account WHERE username=? OR email=?", username, email):
-            raise click.ClickException("That username or email is already in use.")
+        if one("SELECT id FROM portal_account WHERE email=? COLLATE NOCASE", email):
+            raise click.ClickException("That email address is already in use.")
         run("""INSERT INTO portal_account(username,email,password,tier,is_staff,is_active,is_superuser,first_name,last_name,date_joined)
-               VALUES (?,?,?,30,1,1,1,'','',?)""", username, email, hash_password(password), now())
+               VALUES (?,?,?,30,1,1,1,'','',?)""", email, email, hash_password(password), now())
         click.echo("Owner created.")
 
     @app.cli.command("enable_totp")
-    @click.argument("username")
-    def enable_totp(username):
+    @click.argument("email")
+    def enable_totp(email):
         with write():
-            account = one("SELECT id FROM portal_account WHERE username=? AND is_staff=1 AND is_active=1", username)
+            account = one("SELECT id,email FROM portal_account WHERE email=? COLLATE NOCASE AND is_staff=1 AND is_active=1", email.strip())
             if not account:
                 raise click.ClickException("No active Admin or Owner found.")
             key = os.urandom(20)
@@ -50,7 +49,7 @@ def register_commands(app):
                 key.hex(), account["id"], now())
         totp = pyotp.TOTP(base64.b32encode(key).decode())
         click.echo("Add this private TOTP setup URI to your authenticator:")
-        click.echo(totp.provisioning_uri(name=username, issuer_name="Trust Centre"))
+        click.echo(totp.provisioning_uri(name=account["email"], issuer_name="Trust Centre"))
 
     @app.cli.command("seed_demo")
     def seed_demo():

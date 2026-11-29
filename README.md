@@ -32,7 +32,7 @@ cd trust-centre
 
    ```sh
    docker compose exec web python manage.py createsuperuser
-   docker compose exec web python manage.py enable_totp YOUR_USERNAME
+   docker compose exec web python manage.py enable_totp OWNER_EMAIL
    ```
 
    Add the private setup URI to an authenticator that accepts TOTP links, or enter its secret manually. The same command resets a lost authenticator.
@@ -55,14 +55,14 @@ The Docker container names are `trust-portal-<project>-web` and `trust-portal-<p
 
 ## Manage the portal
 
-Open `/manage/` or select **Manage** in the main navigation. Owners use an authenticator during sign-in. MFA is required by default for administrators. An Owner can change an administrator’s requirement under **Manage → Accounts → Edit account → Administrator MFA**. Changing the requirement revokes that administrator’s sessions. Their verified session opens Manage directly.
+Open `/manage/` or select **Manage** in the main navigation. Everyone signs in with an email address. Owners use an authenticator during sign-in. MFA is required by default for administrators. An Owner can change an administrator’s requirement under **Manage → Accounts → Edit account → Administrator MFA**. Changing the requirement revokes that administrator’s sessions. Their verified session opens Manage directly.
 
 | Screen | What you can do |
 | --- | --- |
 | **Overview** | Open common management tasks and see pending account approvals and access requests. |
 | **Documents** | Add a PDF with a category, public teaser, minimum access level, and optional agreement. Preview the uploaded draft, then choose **Publish** under **Versions**. Upload replacements from the same page, restore a retained version, or review recorded agreement acceptances. |
 | **Categories** | Add and edit the categories used by the public library. Move documents out of a category before deleting it. |
-| **Accounts** | Review account requests, import customers from CSV, create customers, assign access levels, enable or disable accounts, send password resets, and delete accounts. Customer tiers are Public, Basic, Pro, and Expert. Higher tiers include lower tiers. Only Owners can manage administrator accounts. After granting administrator access, use `enable_totp` to enrol that administrator. |
+| **Accounts** | Review account requests, import customers from CSV, create customers, assign access levels, enable or disable accounts, send password resets, and delete accounts. Customer tiers are Public, Basic, Pro, and Expert. Higher tiers include lower tiers. The signed-in account is marked **You**. Admins can manage customer accounts. Owners can manage accounts and assign roles, including Owner. Keep at least one active Owner. After granting a privileged role, use `enable_totp EMAIL_ADDRESS` to enrol its authenticator. |
 | **Access requests** | Review a request, open the customer account to update their tier, and mark the request handled. The portal also emails the inbox configured in Settings. |
 | **Subscribers** | Review subscription status and import a UTF-8 CSV with an `email` column. New recipients receive a confirmation link. |
 | **Settings** | Edit homepage copy, team description, logo URL, colours, font, and the access-request inbox. Use **Manage webfonts** to configure or add a webfont. |
@@ -88,7 +88,7 @@ email,company,tier
 sam@example.com,Example Company,Pro
 ```
 
-Imported entries go to the same approval list. Select one or more requests and choose **Approve and send setup email**. Approval queues an email with the username and a password setup link. The link expires one hour after generation. If it expires, use **Forgot your password?** or send another link from the account page. Use **Access requests** for existing customers who need a higher tier for a document.
+Imported entries go to the same approval list. Select one or more requests and choose **Approve and send setup email**. Approval queues a password setup link. Customers use their email address to sign in. The link expires one hour after generation. If it expires, use **Forgot your password?** or send another link from the account page. Use **Access requests** for existing customers who need a higher tier for a document.
 
 ## Try the fictional demo
 
@@ -129,7 +129,7 @@ pip install -r requirements.txt
 export DEBUG=1 MAIL_CONSOLE=1
 python manage.py init_db
 python manage.py createsuperuser
-python manage.py enable_totp YOUR_USERNAME
+python manage.py enable_totp OWNER_EMAIL
 python manage.py run --host localhost --port 8000
 ```
 
