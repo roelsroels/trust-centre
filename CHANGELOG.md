@@ -2,6 +2,13 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
+## [v1.2](https://github.com/roelsroels/trust-centre/releases/tag/v1.2) · 2026-12-01
+
+- Added a Trivy scan for fixable high and critical vulnerabilities in the container image.
+- Updated Debian's `libzstd1` and removed build-only pip from the runtime image after installing dependencies.
+- Added a generic Trust Centre favicon.
+- Documented SMTP relay IP allowlisting and storing portal data in a host directory.
+
 ## [v1.1](https://github.com/roelsroels/trust-centre/releases/tag/v1.1) · 2026-11-29
 
 - Added homepage editing in Manage → Settings, including logo uploads and team profiles with optional photos.
