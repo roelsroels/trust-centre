@@ -118,6 +118,8 @@ Captured from a local Trust Centre using the fictional Alder Quay Systems demo.
 
 ## Maintain
 
+For a new release, update the version in [`portal/__init__.py`](portal/__init__.py) before tagging it. The footer displays the version bundled with the running app.
+
 - Back up the `portal-data` volume, including `portal.sqlite3` and the `private/` PDFs. Stop both services before taking or restoring a filesystem backup so database and files represent the same point in time. Preserve the `.env` separately.
 - Run `./update.sh` from your deployment checkout after backing up. The script fast-forwards `main`, rebuilds the image shared by web and mail, restarts the services as needed, and shows their status. The web container initializes the database on startup.
 - Check queued password resets, account setup emails, access requests, and subscriber notifications with `docker compose logs --tail=50 mail`. Failed deliveries retry with backoff. The web service sends admin-triggered password resets directly.

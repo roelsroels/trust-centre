@@ -6,7 +6,7 @@ from flask_wtf import CSRFProtect
 from werkzeug.exceptions import SecurityError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import settings
+from . import __version__, settings
 from .admin import manage
 from .auth import auth, hash_password, load_user
 from .cli import register_commands
@@ -52,7 +52,7 @@ def create_app(**overrides):
         font_faces = faces(brand["font"])
         oidc = configuration()
         font_class = brand["font"] if brand["font"] in BUILTIN else "web"
-        return {"brand": brand, "font_faces": font_faces, "font_class": font_class, "button_text": button_text(brand["accent"]), "user": g.get("user"), "staff": g.get("staff"),
+        return {"brand": brand, "portal_version": __version__, "font_faces": font_faces, "font_class": font_class, "button_text": button_text(brand["accent"]), "user": g.get("user"), "staff": g.get("staff"),
                 "sso_enabled": available(oidc), "sso_label": oidc["label"],
                 "tiers": TIERS, "public_tier": Tier.PUBLIC, "messages": get_flashed_messages()}
 
