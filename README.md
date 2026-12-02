@@ -129,6 +129,14 @@ The optional Compose profile starts the PDF indexer and a local-only Ollama serv
 
 If you use a host directory for portal data, give `chat-indexer` the same `/data` mount as `web` and `mail`. The chat index contains excerpts from private PDFs and is stored in the same SQLite database. Include the indexer when stopping services for a filesystem backup or restore.
 
+### Chat hardware and performance
+
+Trust Centre and the PDF indexer do not require a GPU. Ollama runs the model on the CPU by default in the bundled Compose profile, with a two-CPU allowance, a 3 GB memory limit, and one generation at a time. A small quantized model such as `qwen2.5:1.5b` is suitable for testing the setup. Response time depends on CPU speed, the amount of document text in the prompt, and the length of the answer.
+
+On a four-core Intel Celeron N3450 host with 7 GiB of RAM and Ollama limited to two CPUs, a 35-token test prompt took about 14 seconds to process before generation. A real ISO 9001 question with about 260 input tokens hit the 45-second timeout even with the model already loaded. On timeout, the portal shows matching page links the customer can access.
+
+For customer-facing use, benchmark representative document questions on a modern CPU or an Ollama-supported GPU before enabling chat. A GPU is optional and is the better starting point when consistent response times matter. Size system RAM or GPU memory for the chosen model, context length, and concurrent requests. Check that Ollama reports the expected CPU/GPU split with `ollama ps`. For GPU acceleration, use a GPU-enabled Ollama deployment on the same host or point `CHAT_OLLAMA_URL` at a separate private host. [Ollama hardware support](https://docs.ollama.com/gpu) · [Ollama context and memory guidance](https://docs.ollama.com/context-length)
+
 ## Maintain
 
 For a new release, update the version in [`portal/__init__.py`](portal/__init__.py) before tagging it. The footer displays the version bundled with the running app.
