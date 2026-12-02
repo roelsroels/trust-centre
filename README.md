@@ -121,11 +121,60 @@ Captured from a local Trust Centre using the fictional Alder Quay Systems demo.
 
 Trust Centre can answer questions from approved PDFs for signed-in customers. The assistant uses current published revisions, applies the same access tiers and agreements as the library, and links to the source pages. Questions are handled individually and the portal does not save conversations.
 
-1. Set `CHAT_MODEL=qwen2.5:1.5b` in `.env` as a starting point for CPU-only hosts. Run `docker compose --profile chat up -d --build`, then `docker compose exec ollama ollama pull qwen2.5:1.5b`. For a custom model, use its name in both places.
-2. Open **Manage → Settings → Chat assistant** and enable chat.
-3. In **Manage → Documents**, select a document, check **Use in chat**, and save. Its edit page shows when the current published revision is ready. Image-only PDFs need a text layer before they can be indexed. Encrypted PDFs and PDFs over 300 pages are skipped with a status message.
+### Set up chat with bundled Ollama
 
-The optional Compose profile starts the PDF indexer and a local-only Ollama service. Ollama has no published port. If you already run a private Ollama service, set `CHAT_OLLAMA_URL` to its private address, disable cloud features on that service, and start only `web`, `mail`, and `chat-indexer` with `docker compose up -d --build web mail chat-indexer`. Keep the connection within a trusted network. For upgrades with the bundled model, run `COMPOSE_PROFILES=chat ./update.sh`. With a separate model host, run `./update.sh` and then `docker compose up -d --pull never chat-indexer`.
+Run the commands below from the portal's deployment directory.
+
+1. Add the model name to `.env`. This small model is a starting point for CPU-only hosts.
+
+   ```dotenv
+   CHAT_MODEL=qwen2.5:1.5b
+   ```
+
+2. Start the portal, PDF indexer, and local-only Ollama service. Ollama has no published port.
+
+   ```sh
+   docker compose --profile chat up -d --build
+   ```
+
+3. Once Ollama has started, download the model. If you choose a different model, use the same name here and in `.env`.
+
+   ```sh
+   docker compose exec ollama ollama pull qwen2.5:1.5b
+   ```
+
+4. Open **Manage → Settings → Chat assistant** and enable chat.
+5. In **Manage → Documents**, select a document, check **Use in chat**, and save. Its edit page shows when the current published revision is ready. Image-only PDFs need a text layer before they can be indexed. Encrypted PDFs and PDFs over 300 pages are skipped with a status message.
+
+### Use a separate Ollama host
+
+Disable cloud features on your Ollama server and keep the connection within a trusted network. Set its private address and the name of an installed model in the portal's `.env`.
+
+```dotenv
+CHAT_OLLAMA_URL=http://ollama.internal:11434
+CHAT_MODEL=qwen2.5:1.5b
+```
+
+Start the portal and indexer, then enable chat and select documents as described above.
+
+```sh
+docker compose up -d --build web mail chat-indexer
+```
+
+### Upgrade a chat-enabled installation
+
+With bundled Ollama, include the chat profile in the update.
+
+```sh
+COMPOSE_PROFILES=chat ./update.sh
+```
+
+With a separate Ollama host, update the portal and then recreate the indexer if its image changed.
+
+```sh
+./update.sh
+docker compose up -d --pull never chat-indexer
+```
 
 If you use a host directory for portal data, give `chat-indexer` the same `/data` mount as `web` and `mail`. The chat index contains excerpts from private PDFs and is stored in the same SQLite database. Include the indexer when stopping services for a filesystem backup or restore.
 
@@ -135,7 +184,19 @@ Trust Centre and the PDF indexer do not require a GPU. Ollama runs the model on 
 
 On a four-core Intel Celeron N3450 host with 7 GiB of RAM and Ollama limited to two CPUs, a 35-token test prompt took about 14 seconds to process before generation. A real ISO 9001 question with about 260 input tokens hit the 45-second timeout even with the model already loaded. On timeout, the portal shows matching page links the customer can access.
 
-For customer-facing use, benchmark representative document questions on a modern CPU or an Ollama-supported GPU before enabling chat. A GPU is optional and is the better starting point when consistent response times matter. Size system RAM or GPU memory for the chosen model, context length, and concurrent requests. Check that Ollama reports the expected CPU/GPU split with `ollama ps`. For GPU acceleration, use a GPU-enabled Ollama deployment on the same host or point `CHAT_OLLAMA_URL` at a separate private host. [Ollama hardware support](https://docs.ollama.com/gpu) · [Ollama context and memory guidance](https://docs.ollama.com/context-length)
+For customer-facing use, benchmark representative document questions on a modern CPU or an Ollama-supported GPU before enabling chat. A GPU is optional and is the better starting point when consistent response times matter. Size system RAM or GPU memory for the chosen model, context length, and concurrent requests. For GPU acceleration, use a GPU-enabled Ollama deployment on the same host or point `CHAT_OLLAMA_URL` at a separate private host. [Ollama hardware support](https://docs.ollama.com/gpu) · [Ollama context and memory guidance](https://docs.ollama.com/context-length)
+
+Check the CPU/GPU split on the machine running Ollama.
+
+```sh
+ollama ps
+```
+
+For the bundled Docker service, run this from the portal directory.
+
+```sh
+docker compose exec ollama ollama ps
+```
 
 ## Maintain
 
