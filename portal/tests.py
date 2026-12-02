@@ -14,6 +14,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 import pyotp
+import requests
 from PIL import Image
 from joserfc import jwt
 from joserfc.jwk import RSAKey
@@ -145,14 +146,22 @@ class PortalFlows(unittest.TestCase):
             self.post("/ask/", {"question": f"source{nda_doc}"})
             self.assertIn(f"source{nda_doc}", model.call_args.kwargs["json"]["messages"][1]["content"])
 
+            model.side_effect = requests.ReadTimeout
+            fallback = self.post("/ask/", {"question": f"source{allowed_doc}"})
+            self.assertEqual(fallback.status_code, 200)
+            self.assertIn(b"The answer took too long.", fallback.data)
+            self.assertIn(f"/documents/{allowed_doc}/files/{allowed_rev}/?view=1#page=".encode(), fallback.data)
+            self.assertNotIn(b"Expert-only policy", fallback.data)
+
             def change_permission(*args, **kwargs):
                 run("UPDATE portal_document SET minimum_tier=30 WHERE id=?", allowed_doc)
-                return model.return_value
+                raise requests.ReadTimeout
 
             model.side_effect = change_permission
             stale = self.post("/ask/", {"question": f"source{allowed_doc}"})
             self.assertEqual(stale.status_code, 409)
             self.assertNotIn(b"Policy says this", stale.data)
+            self.assertNotIn(b"Readable policy", stale.data)
 
         with self.app.app_context():
             run("UPDATE portal_document SET current_id=NULL WHERE id=?", allowed_doc)

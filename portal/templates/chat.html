@@ -17,13 +17,15 @@
     </div>
   </form>
 </section>
-{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
-{% if answer %}
-  <section class="section panel form-panel">
-    <h2>Answer</h2>
-    <p class="preserve-lines">{{ answer }}</p>
+{% if notice or answer %}
+  <section class="section panel form-panel" aria-label="Result">
+    {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+    {% if answer %}
+      <h2>Answer</h2>
+      <p class="preserve-lines">{{ answer }}</p>
+    {% endif %}
     {% if sources %}
-      <h3>Sources</h3>
+      <h3>{{ 'Sources' if answer else 'Matching pages' }}</h3>
       <ul>
       {% for number, doc, revision, page in sources %}
         <li><a href="{{ url_for('public.download', pk=doc.id, revision=revision, view=1) }}#page={{ page }}">
