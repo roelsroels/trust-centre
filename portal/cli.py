@@ -8,6 +8,7 @@ from werkzeug.datastructures import FileStorage
 
 from .account_requests import email_address
 from .auth import hash_password, password_error
+from .chat_index import process_index
 from .db import initialize, now, one, run, write
 from .demo.catalog import COMPANY, SAMPLES
 from .models import BURGUNDY, CORAL
@@ -85,6 +86,12 @@ def register_commands(app):
             discard(stored)
             raise
         click.echo("Installed six fictional documents and the demo homepage.")
+
+    @app.cli.command("index_chat")
+    @click.option("--watch", is_flag=True)
+    def index_chat(watch):
+        initialize()
+        process_index(watch)
 
     @app.cli.command("send_queue")
     @click.option("--watch", is_flag=True)

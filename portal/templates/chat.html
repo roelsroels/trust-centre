@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Ask Trust Centre{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Ask Trust Centre</h1></div>
+<section class="panel form-panel">
+  <p>Ask a question about the documents you can access. Check the cited policies for the exact wording.</p>
+  <form class="manage-form" method="post" id="ask-form">
+    {{ csrf() }}
+    <div>
+      <label for="question">Your question</label>
+      <textarea id="question" name="question" rows="3" maxlength="500" required
+        placeholder="How often are access permissions reviewed?">{{ question|default('') }}</textarea>
+    </div>
+    <div class="actions">
+      <button type="submit">Ask</button>
+      <span role="status" id="ask-progress"></span>
+    </div>
+  </form>
+</section>
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+{% if answer %}
+  <section class="section panel form-panel">
+    <h2>Answer</h2>
+    <p class="preserve-lines">{{ answer }}</p>
+    {% if sources %}
+      <h3>Sources</h3>
+      <ul>
+      {% for number, doc, revision, page in sources %}
+        <li><a href="{{ url_for('public.download', pk=doc.id, revision=revision, view=1) }}#page={{ page }}">
+          [{{ number }}] {{ doc.title }} · {{ doc.label }}, page {{ page }}</a></li>
+      {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+{% endif %}
+<script src="{{ url_for('static', filename='ask.js') }}" defer></script>
+{% endblock %}

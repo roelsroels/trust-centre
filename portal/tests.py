@@ -20,6 +20,7 @@ from joserfc.jwk import RSAKey
 
 from .app import create_app
 from .auth import signature
+from .chat_index import index_next
 from .db import initialize, now, one, rows, run
 from .email_content import branded_email
 from .services import send
@@ -92,6 +93,73 @@ class PortalFlows(unittest.TestCase):
             doc = one("SELECT * FROM portal_document")
             revision = one("SELECT * FROM portal_revision")
         return doc["id"], revision["id"]
+
+    def test_chat_respects_tiers_agreements_and_revision_changes(self):
+        self.app.config["CHAT_MODEL"] = "test-model"
+        self.assertEqual(self.client.get("/ask/").status_code, 404)
+        self.sign_in("admin", staff=True)
+        self.assertEqual(self.post("/manage/settings/chat/", {"enabled": "on"}).status_code, 302)
+        sample = self.app.config["BASE_DIR"] / "output" / "pdf" / "information-security-policy.pdf"
+        document_ids = []
+        for title, tier, agreement in (("Readable policy", 10, ""), ("Expert-only policy", 30, ""),
+                                       ("Agreement-only policy", 10, "Confidential")):
+            result = self.post("/manage/documents/new/", {
+                "title": title, "teaser": "Policy summary", "category_id": self.category,
+                "minimum_tier": tier, "retain_previous": 1, "agreement": agreement,
+                "revision": "1.0", "use_in_chat": "on", "file": (io.BytesIO(sample.read_bytes()), "policy.pdf"),
+            })
+            self.assertEqual(result.status_code, 302)
+            with self.app.app_context():
+                doc = one("SELECT id FROM portal_document WHERE title=?", title)["id"]
+                revision = one("SELECT id FROM portal_revision WHERE document_id=?", doc)["id"]
+            self.assertEqual(self.post(f"/manage/documents/{doc}/versions/{revision}/publish/").status_code, 302)
+            document_ids.append((doc, revision))
+            with self.app.app_context():
+                self.assertTrue(index_next())
+                self.assertGreater(one("SELECT count(*) FROM trust_chat_passage WHERE document_id=?", doc)[0], 0)
+                # Add a unique searchable marker so the model request itself proves what passed authorization.
+                run("UPDATE trust_chat_passage SET body=body || ? WHERE document_id=?", f" source{doc} policy", doc)
+
+        (allowed_doc, allowed_rev), (expert_doc, _), (nda_doc, _) = document_ids
+        self.client = self.app.test_client()
+        self.assertEqual(self.client.get("/ask/").status_code, 302)
+        self.sign_in("reader")
+        question = {"question": "What does the policy say?"}
+        with patch("portal.chat.requests.Session.post") as model:
+            model.return_value.status_code = 200
+            model.return_value.json.return_value = {"message": {"content": "Policy says this [1]."}}
+            answer = self.post("/ask/", question)
+            self.assertEqual(answer.status_code, 200)
+            self.assertIn(b"Policy says this [1].", answer.data)
+            self.assertIn(f"/documents/{allowed_doc}/files/{allowed_rev}/?view=1#page=".encode(), answer.data)
+            prompt = model.call_args.kwargs["json"]["messages"][1]["content"]
+            self.assertIn(f"source{allowed_doc}", prompt)
+            self.assertNotIn(f"source{expert_doc}", prompt)
+            self.assertNotIn(f"source{nda_doc}", prompt)
+
+            with self.app.app_context():
+                agreement = one("SELECT agreement FROM portal_document WHERE id=?", nda_doc)["agreement"]
+            self.assertEqual(self.post(f"/documents/{nda_doc}/agreement/", {
+                "agree": "yes", "digest": hashlib.sha256(agreement.encode()).hexdigest(),
+            }, source=f"/documents/{nda_doc}/").status_code, 302)
+            self.post("/ask/", {"question": f"source{nda_doc}"})
+            self.assertIn(f"source{nda_doc}", model.call_args.kwargs["json"]["messages"][1]["content"])
+
+            def change_permission(*args, **kwargs):
+                run("UPDATE portal_document SET minimum_tier=30 WHERE id=?", allowed_doc)
+                return model.return_value
+
+            model.side_effect = change_permission
+            stale = self.post("/ask/", {"question": f"source{allowed_doc}"})
+            self.assertEqual(stale.status_code, 409)
+            self.assertNotIn(b"Policy says this", stale.data)
+
+        with self.app.app_context():
+            run("UPDATE portal_document SET current_id=NULL WHERE id=?", allowed_doc)
+            self.assertIsNone(one("SELECT indexed_revision FROM trust_chat_document WHERE document_id=?", allowed_doc)[0])
+            self.assertEqual(one("SELECT count(*) FROM trust_chat_passage WHERE document_id=?", allowed_doc)[0], 0)
+            run("DELETE FROM trust_chat_document WHERE document_id=?", nda_doc)
+            self.assertEqual(one("SELECT count(*) FROM trust_chat_passage WHERE document_id=?", nda_doc)[0], 0)
 
     def test_manage_homepage_logo_and_team(self):
         settings = "/manage/settings/"

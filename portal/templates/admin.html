@@ -12,7 +12,7 @@
 ] %}
 <nav class="filters management-nav" aria-label="Management">
   {% for key, name, endpoint in navigation %}
-    <a href="{{ url_for('manage.' + endpoint) }}" {% if section == key or (key == 'settings' and section in ('team', 'team_form')) %}aria-current="page"{% endif %}>{{ name }}</a>
+    <a href="{{ url_for('manage.' + endpoint) }}" {% if section == key or (key == 'settings' and section in ('team', 'team_form', 'chat_settings')) %}aria-current="page"{% endif %}>{{ name }}</a>
   {% endfor %}
 </nav>
 <div class="page-heading manage-heading">
@@ -29,6 +29,7 @@
     <a class="button outline" href="{{ url_for('manage.import_accounts') }}">Import accounts</a>
   {% elif section == 'categories' %}<a class="button" href="{{ url_for('manage.edit_category') }}">Add category</a>
   {% elif section == 'settings' %}<div class="actions">
+    <a class="button outline" href="{{ url_for('manage.chat_settings') }}">Chat assistant</a>
     <a class="button outline" href="{{ url_for('manage.team') }}">Edit team members</a>
     <a class="button outline" href="{{ url_for('manage.fonts') }}">Manage webfonts</a>
     {% if user.is_superuser %}<a class="button outline" href="{{ url_for('manage.sso_settings') }}">Single sign-on</a>{% endif %}
@@ -114,11 +115,15 @@
     <p>Register this redirect URI with your OpenID Connect provider.</p>
     <p><code>{{ callback }}</code></p>
     <p>Client secret <strong>{{ 'configured' if secret_set else 'missing' }}</strong>. Set <code>SSO_CLIENT_SECRET</code> in the server environment.</p>
+  {% elif section == 'chat_settings' %}
+    <p>{% if model_configured %}The assistant answers from current PDFs marked <strong>Use in chat</strong>.
+      {% else %}Set <code>CHAT_MODEL</code> and start the local model and indexer to enable chat.{% endif %}</p>
   {% elif section == 'font_form' %}
   <p>Use direct HTTPS links to licensed WOFF2 files. If your font host is on another domain, it must allow this site to load the files.</p>
   {% endif %}
   <section class="panel form-panel">
     <form class="manage-form" method="post" enctype="multipart/form-data"{% if action %} action="{{ action }}"{% endif %}>{{ csrf() }}
+      {% if section == 'documents' %}<input type="hidden" name="chat_opt_in_form" value="1">{% endif %}
       {% for field in fields %}
         {% set value = values.get(field.name, '') %}
         <div class="form-field">
@@ -149,6 +154,23 @@
     </form>
   </section>
   {% if obj and section == 'documents' %}
+    {% if chat_index %}
+      <section class="section panel">
+        <h2>Chat indexing</h2>
+        {% if chat_index.error %}
+          <p>{{ chat_index.error }}</p>
+          <form method="post" action="{{ url_for('manage.retry_chat_index', identifier=obj.id) }}">
+            {{ csrf() }}<button class="outline">Retry indexing</button>
+          </form>
+        {% elif chat_index.indexed_revision %}
+          <p>The current revision is ready for chat.</p>
+        {% elif not obj.current_id %}
+          <p>Publish a revision to start indexing.</p>
+        {% else %}
+          <p>Waiting for the indexer. Chat must be enabled in Settings.</p>
+        {% endif %}
+      </section>
+    {% endif %}
     <section class="section panel" id="versions">
       <h2>Versions</h2>
       <ul class="management-list">

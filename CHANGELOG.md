@@ -2,6 +2,10 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
+## Unreleased
+
+- Added optional local document chat with page citations and the portal’s existing document access and agreement checks.
+
 ## [v1.2](https://github.com/roelsroels/trust-centre/releases/tag/v1.2) · 2026-12-01
 
 - Added a Trivy scan for fixable high and critical vulnerabilities in the container image.

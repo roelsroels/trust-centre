@@ -10,6 +10,8 @@ from . import __version__, settings
 from .admin import manage
 from .auth import auth, hash_password, load_user
 from .cli import register_commands
+from .chat import chat
+from .chat_index import chat_enabled
 from .db import close_db
 from .fonts import BUILTIN, faces
 from .models import TIERS, Tier, button_text
@@ -53,6 +55,7 @@ def create_app(**overrides):
         oidc = configuration()
         font_class = brand["font"] if brand["font"] in BUILTIN else "web"
         return {"brand": brand, "portal_version": __version__, "font_faces": font_faces, "font_class": font_class, "button_text": button_text(brand["accent"]), "user": g.get("user"), "staff": g.get("staff"),
+                "chat_available": bool(g.get("user") and app.config["CHAT_MODEL"] and chat_enabled()),
                 "sso_enabled": available(oidc), "sso_label": oidc["label"],
                 "tiers": TIERS, "public_tier": Tier.PUBLIC, "messages": get_flashed_messages()}
 
@@ -88,6 +91,7 @@ def create_app(**overrides):
         app.register_error_handler(code, error_page)
     app.teardown_appcontext(close_db)
     app.register_blueprint(public)
+    app.register_blueprint(chat)
     app.register_blueprint(auth)
     app.register_blueprint(sso)
     app.register_blueprint(manage)

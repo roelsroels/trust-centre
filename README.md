@@ -117,6 +117,18 @@ Captured from a local Trust Centre using the fictional Alder Quay Systems demo.
 
 ![Manage dashboard with sections for documents, accounts, requests, categories, subscribers, and settings](docs/screenshots/manage-dashboard.jpg)
 
+## Optional local document chat
+
+Trust Centre can answer questions from approved PDFs for signed-in customers. The assistant uses current published revisions, applies the same access tiers and agreements as the library, and links to the source pages. Questions are handled individually and the portal does not save conversations.
+
+1. Set `CHAT_MODEL=qwen2.5:1.5b` in `.env` as a starting point for CPU-only hosts. Run `docker compose --profile chat up -d --build`, then `docker compose exec ollama ollama pull qwen2.5:1.5b`. For a custom model, use its name in both places.
+2. Open **Manage → Settings → Chat assistant** and enable chat.
+3. In **Manage → Documents**, select a document, check **Use in chat**, and save. Its edit page shows when the current published revision is ready. Image-only PDFs need a text layer before they can be indexed. Encrypted PDFs and PDFs over 300 pages are skipped with a status message.
+
+The optional Compose profile starts the PDF indexer and a local-only Ollama service. Ollama has no published port. If you already run a private Ollama service, set `CHAT_OLLAMA_URL` to its private address, disable cloud features on that service, and start only `web`, `mail`, and `chat-indexer` with `docker compose up -d --build web mail chat-indexer`. Keep the connection within a trusted network. For upgrades with the bundled model, run `COMPOSE_PROFILES=chat ./update.sh`. With a separate model host, run `./update.sh` and then `docker compose up -d --pull never chat-indexer`.
+
+If you use a host directory for portal data, give `chat-indexer` the same `/data` mount as `web` and `mail`. The chat index contains excerpts from private PDFs and is stored in the same SQLite database. Include the indexer when stopping services for a filesystem backup or restore.
+
 ## Maintain
 
 For a new release, update the version in [`portal/__init__.py`](portal/__init__.py) before tagging it. The footer displays the version bundled with the running app.

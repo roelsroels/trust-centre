@@ -11,6 +11,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 
 from .account_requests import approve_request, email_address, request_account
 from .auth import hash_password, password_error, reset_message, revoke_sessions
+from .chat_index import chat_enabled
 from .db import now, one, rows, run, write
 from .fonts import STYLES, font_choices, font_url
 from .homepage_images import ACCEPT, prepare_image, save_image
@@ -123,6 +124,10 @@ def edit_document(identifier=None):
                                         VALUES (?,?,?,?,?,?)""", *values).lastrowid
                     add_revision(identifier, label, stored)
                     retired = []
+                if data.get("use_in_chat") == "on":
+                    run("INSERT OR IGNORE INTO trust_chat_document(document_id) VALUES (?)", identifier)
+                elif "chat_opt_in_form" in data:
+                    run("DELETE FROM trust_chat_document WHERE document_id=?", identifier)
             discard(retired)
             flash("Document settings saved." if doc else "Draft uploaded. Review it below and publish when ready.")
             path = url_for("manage.edit_document", identifier=identifier)
@@ -150,9 +155,39 @@ def edit_document(identifier=None):
     revisions = rows("SELECT * FROM portal_revision WHERE document_id=? ORDER BY created DESC,id DESC", identifier) if doc else []
     acceptances = rows("""SELECT a.*,u.email FROM portal_acceptance a LEFT JOIN portal_account u ON u.id=a.user_id
                           WHERE document_id=? ORDER BY accepted DESC""", identifier) if doc else []
+    index = one("SELECT * FROM trust_chat_document WHERE document_id=?", identifier) if doc else None
+    values = dict(doc) if doc else {"retain_previous": 3, "minimum_tier": 10, "revision": "1.0"}
+    values["use_in_chat"] = bool(index)
+    fields.append(field("use_in_chat", "Use in chat", "checkbox",
+                        help="Customers can ask about the current published PDF when they have access and have accepted any agreement."))
     return form(doc["title"] if doc else "Add a document", "documents", fields, obj=doc,
-                values=dict(doc) if doc else {"retain_previous": 3, "minimum_tier": 10, "revision": "1.0"},
-                label="Save settings" if doc else "Upload draft", revisions=revisions, acceptances=acceptances)
+                values=values, chat_index=index, revisions=revisions, acceptances=acceptances,
+                label="Save settings" if doc else "Upload draft")
+
+
+@manage.post("/documents/<int:identifier>/retry-chat-index/")
+def retry_chat_index(identifier):
+    selected("SELECT document_id FROM trust_chat_document WHERE document_id=?", identifier)
+    run("UPDATE trust_chat_document SET error=NULL WHERE document_id=?", identifier)
+    flash("Chat indexing will retry.")
+    return redirect(url_for("manage.edit_document", identifier=identifier))
+
+
+@manage.route("/settings/chat/", methods=["GET", "POST"])
+def chat_settings():
+    model_configured = bool(current_app.config["CHAT_MODEL"])
+    if request.method == "POST":
+        enabled = request.form.get("enabled") == "on"
+        if enabled and not model_configured:
+            flash("Set CHAT_MODEL in the server configuration before enabling chat.")
+        else:
+            run("""INSERT INTO trust_chat_settings(id, enabled) VALUES (1, ?)
+                   ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled""", int(enabled))
+            flash("Chat settings saved.")
+            return redirect(url_for("manage.chat_settings"))
+    return form("Ask Trust Centre", "chat_settings", [
+        field("enabled", "Enable chat for signed-in customers", "checkbox"),
+    ], values={"enabled": chat_enabled()}, model_configured=model_configured)
 
 
 @manage.post("/documents/<int:identifier>/upload/")

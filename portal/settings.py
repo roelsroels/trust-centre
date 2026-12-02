@@ -31,3 +31,6 @@ FROM_EMAIL = os.getenv("FROM_EMAIL", "trust@example.com")
 MAIL_CONSOLE = os.getenv("MAIL_CONSOLE") == "1"
 
 SSO_CLIENT_SECRET = os.getenv("SSO_CLIENT_SECRET", "")
+
+CHAT_MODEL = os.getenv("CHAT_MODEL", "").strip()
+CHAT_OLLAMA_URL = os.getenv("CHAT_OLLAMA_URL", "http://ollama:11434").rstrip("/")

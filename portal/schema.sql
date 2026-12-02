@@ -90,3 +90,34 @@ CREATE TABLE IF NOT EXISTS trust_team_member (
     expertise TEXT NOT NULL,
     photo_id TEXT REFERENCES trust_homepage_image(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS trust_chat_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
+);
+
+CREATE TABLE IF NOT EXISTS trust_chat_document (
+    document_id INTEGER PRIMARY KEY REFERENCES portal_document(id) ON DELETE CASCADE,
+    indexed_revision INTEGER,
+    error TEXT
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS trust_chat_passage USING fts5(
+    document_id UNINDEXED, revision_id UNINDEXED, page UNINDEXED, body
+);
+
+CREATE TRIGGER IF NOT EXISTS trust_chat_remove_passages
+AFTER DELETE ON trust_chat_document
+BEGIN
+    DELETE FROM trust_chat_passage WHERE document_id = OLD.document_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trust_chat_reset_revision
+AFTER UPDATE OF current_id ON portal_document
+WHEN OLD.current_id IS NOT NEW.current_id AND EXISTS (
+    SELECT 1 FROM trust_chat_document WHERE document_id = NEW.id
+)
+BEGIN
+    DELETE FROM trust_chat_passage WHERE document_id = NEW.id;
+    UPDATE trust_chat_document SET indexed_revision = NULL, error = NULL WHERE document_id = NEW.id;
+END;
