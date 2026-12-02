@@ -4,6 +4,7 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## [v1.3](https://github.com/roelsroels/trust-centre/releases/tag/v1.3) · 2026-12-02
 
+- Updated the current v1.3 distribution to PolyForm Noncommercial 1.0.0 with a separate paid commercial license option. Previously distributed MIT copies retain their original terms.
 - Added optional local document chat with page citations and the portal's existing document access and agreement checks.
 - Shortened local model requests and added matching page links when the assistant times out.
 - Documented chat hardware, tested CPU performance, and private model hosting.

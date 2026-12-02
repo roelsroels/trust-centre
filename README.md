@@ -1,7 +1,7 @@
 # Trust Centre — Self-hosted compliance document portal
 
 [![Latest release](https://img.shields.io/github/v/release/roelsroels/trust-centre?label=release)](https://github.com/roelsroels/trust-centre/releases/latest)
-[![MIT license](https://img.shields.io/github/license/roelsroels/trust-centre)](LICENSE)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 [![Deploy with Docker Compose](https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white)](#run-behind-a-reverse-proxy)
 [![Container runtime: Python 3.13](https://img.shields.io/badge/container%20runtime-Python%203.13-3776AB?logo=python&logoColor=white)](Dockerfile)
 [![Container security](https://github.com/roelsroels/trust-centre/actions/workflows/container-security.yml/badge.svg?branch=main)](https://github.com/roelsroels/trust-centre/actions/workflows/container-security.yml)
@@ -252,4 +252,6 @@ To add another font family, use **Add webfont**, supply at least the Regular WOF
 
 ## License
 
-The project is licensed under the [MIT License](LICENSE). Obtain your own webfont license for any commercial typeface you configure.
+Trust Centre v1.3 is source-available. The current distribution is free for uses permitted by the [PolyForm Noncommercial License 1.0.0](LICENSE). Other uses require a separate paid commercial license from the copyright holder. For example, a for-profit company operating a trust portal for its customers needs a commercial license, even if visitors access it for free.
+
+For commercial terms and pricing, contact [the maintainer, Roels](https://github.com/roelsroels). The license change applies to the current distribution. Copies previously distributed under MIT retain their original terms. Third-party dependencies and any webfonts you configure have their own licenses.

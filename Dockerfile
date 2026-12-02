@@ -12,7 +12,8 @@ RUN apt-get update \
     && install -d -o portal -g portal /data \
     && touch /data/.volume \
     && chown portal:portal /data/.volume
-COPY manage.py .
+LABEL org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
+COPY LICENSE manage.py ./
 COPY portal ./portal
 COPY output/pdf/*.pdf ./output/pdf/
 RUN chmod -R a+rX /app
