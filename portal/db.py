@@ -5,7 +5,7 @@ from pathlib import Path
 
 from flask import current_app, g
 
-from .models import BURGUNDY, CORAL
+from .models import DEFAULT_ACCENT, DEFAULT_INK
 
 
 def now():
@@ -72,8 +72,8 @@ def initialize():
                 run("INSERT OR IGNORE INTO portal_category(name, description) VALUES (?, ?)", name, description)
 
         if one("SELECT version FROM trust_installed")["version"] < 2:
-            run("UPDATE portal_branding SET accent=? WHERE lower(accent)='#076e65'", CORAL)
-            run("UPDATE portal_branding SET ink=? WHERE lower(ink)='#132a42'", BURGUNDY)
+            run("UPDATE portal_branding SET accent=? WHERE lower(accent)='#076e65'", "#FF7458")
+            run("UPDATE portal_branding SET ink=? WHERE lower(ink)='#132a42'", "#3F0123")
             run("UPDATE trust_installed SET version=2")
 
         if one("SELECT version FROM trust_installed")["version"] < 3:
@@ -109,6 +109,10 @@ def initialize():
             run("""ALTER TABLE portal_branding ADD COLUMN logo_image_id TEXT
                    REFERENCES trust_homepage_image(id) ON DELETE SET NULL""")
             run("UPDATE trust_installed SET version=9")
+        if one("SELECT version FROM trust_installed")["version"] < 10:
+            run("""UPDATE portal_branding SET accent=?, ink=?
+                   WHERE lower(accent)='#ff7458' AND lower(ink)='#3f0123'""", DEFAULT_ACCENT, DEFAULT_INK)
+            run("UPDATE trust_installed SET version=10")
         run("""INSERT OR IGNORE INTO trust_font(key,name,regular,medium,italic,medium_italic)
                VALUES ('chromatica','Chromatica','','','','')""")
 

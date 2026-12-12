@@ -9,16 +9,16 @@ class Tier(IntEnum):
 
 
 TIERS = {tier.value: tier.name.title() for tier in Tier}
-BURGUNDY = "#3F0123"
-CORAL = "#FF7458"
+DEFAULT_INK = "#192A25"
+DEFAULT_ACCENT = "#254E3E"
 
 BRANDING = {
     "name": "Trust Centre",
     "introduction": "Explore our security and compliance documents.",
     "team": "Our compliance team maintains the reports, certificates and policies in this portal.",
     "logo_url": "",
-    "accent": CORAL,
-    "ink": BURGUNDY,
+    "accent": DEFAULT_ACCENT,
+    "ink": DEFAULT_INK,
     "font": "chromatica",
     "access_inbox": "",
     "show_demo_team": False,
@@ -32,7 +32,7 @@ def button_text(accent):
         return sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
 
     background = luminance(accent)
-    dark = luminance(BURGUNDY)
+    dark = luminance(DEFAULT_INK)
     if (max(background, dark) + 0.05) / (min(background, dark) + 0.05) >= 4.5:
-        return BURGUNDY
+        return DEFAULT_INK
     return "#FFFFFF" if 1.05 / (background + 0.05) >= 4.5 else "#000000"

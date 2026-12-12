@@ -4,7 +4,9 @@
 <div class="page-heading">
   <h1>Document library</h1>
 </div>
-<nav class="filters" aria-label="Document categories">
+<div class="library-layout">
+<nav class="library-categories" aria-label="Document categories">
+  <h2>Categories</h2>
   <a href="{{ url_for('public.library') }}" {% if not category %}aria-current="page"{% endif %}>All documents</a>
   {% for entry in categories %}
   <a href="{{ url_for('public.library') }}?category={{ entry.name|urlencode }}" {% if entry.name == category %}aria-current="page"{% endif %}>{{ entry.name }}</a>
@@ -12,20 +14,22 @@
 </nav>
 <div class="documents">
   {% for item, access in rows %}
-  <article class="row">
-    <div>
+  <article class="document-entry">
+    <span class="document-symbol" aria-hidden="true"></span>
+    <div class="document-copy">
       <span class="category-label">{{ item.category }}</span>
-      <h2>{{ item.title }}</h2>
+      <h2><a href="{{ url_for('public.document_page', pk=item.id) }}">{{ item.title }}</a></h2>
       <p>{{ item.teaser }}</p>
       {% if item.minimum_tier == public_tier %}<span class="pill">Public</span>
       {% elif not access %}<span class="pill">{{ tiers[item.minimum_tier] }} required</span>{% endif %}
     </div>
     {% if access %}
-      <a class="button" href="{{ url_for('public.document_page', pk=item.id) }}">View document</a>
+      <a class="button outline document-action" href="{{ url_for('public.document_page', pk=item.id) }}">View document <span aria-hidden="true">↗</span></a>
     {% else %}
-      <a class="button outline" href="{{ url_for('public.document_page', pk=item.id) }}">Request access</a>
+      <a class="button outline document-action" href="{{ url_for('public.document_page', pk=item.id) }}">Request access</a>
     {% endif %}
   </article>
   {% else %}<p class="panel">No documents have been published here yet.</p>{% endfor %}
+</div>
 </div>
 {% endblock %}

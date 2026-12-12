@@ -2,6 +2,10 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
+## Unreleased
+
+- Redesigned the homepage, document library, and management interface with responsive layouts and a forest-green default palette.
+
 ## [v1.3](https://github.com/roelsroels/trust-centre/releases/tag/v1.3) · 2026-12-02
 
 - Updated the current v1.3 distribution to PolyForm Noncommercial 1.0.0 with a separate paid commercial license option. Previously distributed MIT copies retain their original terms.

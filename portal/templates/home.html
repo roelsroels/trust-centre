@@ -1,25 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<section class="hero">
-  <h1>{{ brand.name }}</h1>
-  <p class="preserve-lines">{{ brand.introduction }}</p>
-  <a class="button" href="{{ url_for('public.library') }}">Browse documents</a>
-</section>
-{% if categories %}
-<section class="section">
-  <h2>Browse by category</h2>
-  <div class="categories">
-    {% for category in categories %}
-    <a class="category" href="{{ url_for('public.library') }}?category={{ category.name|urlencode }}">
-      <strong>{{ category.name }}</strong>{% if category.description %}<span>{{ category.description }}</span>{% endif %}
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
+<div class="home-intro">
+  <section class="hero">
+    {% if brand.name != 'Trust Centre' %}<p class="hero-company">{{ brand.name }}</p>{% endif %}
+    <h1>Trust Centre</h1>
+    <p class="hero-introduction preserve-lines">{{ brand.introduction }}</p>
+    <a class="button hero-action" href="{{ url_for('public.library') }}">Browse documents <span aria-hidden="true">→</span></a>
+  </section>
+  {% if categories %}
+  <nav class="category-directory" aria-labelledby="category-heading">
+    <h2 id="category-heading">Browse by category</h2>
+    <ul>
+      {% for category in categories %}
+      <li><a href="{{ url_for('public.library') }}?category={{ category.name|urlencode }}">
+        <span class="directory-name">{{ category.name }}</span>
+        <span class="directory-arrow" aria-hidden="true">↗</span>
+        {% if category.description %}<span class="directory-description">{{ category.description }}</span>{% endif %}
+      </a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
 <section class="section team">
-  <div class="row">
+  <div class="team-heading">
     <h2>Compliance team</h2>
     {% if staff %}<a href="{{ url_for('manage.team') }}">Edit team members</a>{% endif %}
   </div>

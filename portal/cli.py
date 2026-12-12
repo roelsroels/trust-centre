@@ -11,7 +11,7 @@ from .auth import hash_password, password_error
 from .chat_index import process_index
 from .db import initialize, now, one, run, write
 from .demo.catalog import COMPANY, SAMPLES
-from .models import BURGUNDY, CORAL
+from .models import DEFAULT_ACCENT, DEFAULT_INK
 from .services import add_revision, discard, process_mail, stash_file
 
 
@@ -69,7 +69,7 @@ def register_commands(app):
                 run("""INSERT INTO portal_branding(name,introduction,team,logo_url,accent,ink,font,access_inbox,show_demo_team)
                        VALUES (?,?,?,'',?,?,'chromatica','',1)""", COMPANY,
                     "Explore how our fictional workflow platform handles security, privacy, and compliance.",
-                    "Meet the people behind our security, audit, and privacy programmes.", CORAL, BURGUNDY)
+                    "Meet the people behind our security, audit, and privacy programmes.", DEFAULT_ACCENT, DEFAULT_INK)
                 for sample in SAMPLES:
                     run("INSERT OR IGNORE INTO portal_category(name,description) VALUES (?, '')", sample.category)
                     category = one("SELECT id FROM portal_category WHERE name=?", sample.category)
