@@ -9,8 +9,8 @@ class Tier(IntEnum):
 
 
 TIERS = {tier.value: tier.name.title() for tier in Tier}
-DEFAULT_INK = "#192A25"
-DEFAULT_ACCENT = "#254E3E"
+DEFAULT_INK = "#112E45"
+DEFAULT_ACCENT = "#123E59"
 
 BRANDING = {
     "name": "Trust Centre",

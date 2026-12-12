@@ -232,6 +232,38 @@ class PortalFlows(unittest.TestCase):
         self.assertNotIn(b"Alex Updated", visitor.get("/").data)
         self.assertEqual(visitor.get(photo_path).status_code, 404)
 
+    def test_public_catalogue_counts_and_search(self):
+        self.sign_in("admin", staff=True)
+        doc, rev = self.upload()
+        visitor = self.app.test_client()
+        self.assertNotIn(b"1 document</span>", visitor.get("/").data)
+        self.assertNotIn(b"Audit report", visitor.get("/library/?q=audit").data)
+
+        publish = f"/manage/documents/{doc}/versions/{rev}/publish/"
+        self.assertEqual(self.post(publish).status_code, 302)
+        self.assertIn(b"1 document</span>", visitor.get("/").data)
+        result = visitor.get("/library/?q=scope+AUDIT&category=Reports")
+        self.assertIn(b"Audit report", result.data)
+        self.assertIn(b"Expert required", result.data)
+        self.assertNotIn(b"/files/", result.data)
+        self.assertNotIn(b"Keep this private.", result.data)
+        self.assertNotIn(b"Audit report", visitor.get("/library/?q=private").data)
+        self.assertNotIn(b"Audit report", visitor.get("/library/?q=audit&category=Policies").data)
+        self.assertIn(b"Audit report", visitor.get("/library/?q=reports").data)
+        self.assertIn(b"&lt;script&gt;", visitor.get("/library/?q=%3Cscript%3E").data)
+
+    def test_only_previous_default_colour_pair_is_updated(self):
+        with self.app.app_context():
+            for accent, ink, expected in (
+                ("#254E3E", "#192a25", ("#123E59", "#112E45")),
+                ("#254E3E", "#113344", ("#254E3E", "#113344")),
+                ("#ffcc11", "#192A25", ("#ffcc11", "#192A25")),
+            ):
+                run("UPDATE portal_branding SET accent=?,ink=?", accent, ink)
+                run("UPDATE trust_installed SET version=10")
+                initialize()
+                self.assertEqual(tuple(one("SELECT accent,ink FROM portal_branding")), expected)
+
     def test_upload_publish_agreement_and_access_request(self):
         self.sign_in("admin", staff=True)
         self.assertIn(b"Access requests", self.client.get("/manage/").data)

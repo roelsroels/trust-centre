@@ -1,0 +1,26 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  {% if name == 'search' %}<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
+  {% elif name == 'arrow' %}<path d="M3 12h17m-7-7 7 7-7 7"/>
+  {% elif name == 'diagonal' %}<path d="M5 19 19 5M6 5h13v13"/>
+  {% elif name == 'lock' %}<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>
+  {% elif name == 'certificates' %}<circle cx="12" cy="9" r="6.8"/><path d="m9 9 2 2 4-4M7.5 14 6 22l6-3 6 3-1.5-8"/>
+  {% elif name == 'policies' %}<path d="M12 2c2 2 6 3 9 3 0 9-3 14-9 17C6 19 3 14 3 5c3 0 7-1 9-3Zm-4 9 3 3 5-6"/>
+  {% elif name == 'reports' %}<path d="M4 3v17h17M9 15v-4m5 4V4m5 11V8"/>
+  {% else %}<path d="M5 2h10l4 4v16H5ZM14 2v5h5m-10 5h6m-6 4h5"/>
+  {% endif %}
+</svg>
+{%- endmacro %}
+
+{% macro cover(category) -%}
+<span class="book" data-cover="{{ category|lower }}" aria-hidden="true">{{ icon(category|lower) }}</span>
+{%- endmacro %}
+
+{% macro search(query='', category=none) %}
+<form class="catalogue-search" role="search" action="{{ url_for('public.library') }}" method="get">
+  {{ icon('search') }}
+  {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+  <input type="search" name="q" value="{{ query }}" maxlength="150" aria-label="Search documents" placeholder="Search documents…">
+  <button type="submit" aria-label="Search">{{ icon('arrow') }}</button>
+</form>
+{% endmacro %}

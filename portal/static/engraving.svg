@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 78" preserveAspectRatio="none" fill="none" stroke="#123e59" stroke-width=".85">
+  <defs>
+    <path id="line" d="M-5 80C112 70 180 34 245 51S340 58 392 2"/>
+    <g id="band">
+      <use href="#line"/>
+      <use href="#line" transform="translate(0 4)"/>
+      <use href="#line" transform="translate(0 8)"/>
+      <use href="#line" transform="translate(0 12)"/>
+    </g>
+  </defs>
+  <use href="#band"/>
+  <use href="#band" transform="translate(0 16)"/>
+  <use href="#band" transform="translate(0 32)"/>
+  <use href="#band" transform="translate(0 48)"/>
+  <use href="#band" transform="translate(0 64)"/>
+</svg>

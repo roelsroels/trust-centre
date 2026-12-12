@@ -68,7 +68,9 @@ Open `/manage/` or select **Manage** in the main navigation. Everyone signs in w
 | **Subscribers** | Review subscription status and import a UTF-8 CSV with an `email` column. New recipients receive a confirmation link. |
 | **Settings** | Edit homepage copy, team description, logo URL, colours, font, and the access-request inbox. Use **Manage webfonts** to configure or add a webfont. |
 
-Category descriptions, document titles, and teasers are public. Publishing or restoring a version emails confirmed subscribers. Published Public documents can be opened or downloaded by anyone. Signed-in accounts at the Public tier can access Public documents and request access to higher tiers. When a Public document has an agreement, signed-out visitors must accept it in their browser session. Signed-in acceptances are recorded against the account. The portal uses local accounts and manual access grants. Outgoing HTML emails use the site's active colours, font, and logo, with a plain-text alternative.
+The homepage shows the number of published documents in each category. Visitors can search titles, category names and teasers from the homepage or within a category. Those fields and category descriptions are public. Search excludes drafts, PDF contents and access agreements.
+
+Publishing or restoring a version emails confirmed subscribers. Published Public documents can be opened or downloaded by anyone. Signed-in accounts at the Public tier can access Public documents and request access to higher tiers. When a Public document has an agreement, signed-out visitors must accept it in their browser session. Signed-in acceptances are recorded against the account. The portal uses local accounts and manual access grants. Outgoing HTML emails use the site's active colours, font, and logo, with a plain-text alternative.
 
 To verify a new installation, publish a sample PDF and try it with a customer account. Check the teaser and access request at a lower tier, agreement acceptance after granting access, and delivery of a password reset and a document update.
 

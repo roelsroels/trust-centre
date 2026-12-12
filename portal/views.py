@@ -48,7 +48,10 @@ def accepted(doc):
 def home():
     members = rows("SELECT * FROM trust_team_member ORDER BY id")
     demo = not members and branding()["show_demo_team"]
-    return render_template("home.html", categories=rows("SELECT * FROM portal_category ORDER BY name"),
+    categories = rows("""SELECT c.*, count(d.id) AS total FROM portal_category c
+                         LEFT JOIN portal_document d ON d.category_id=c.id AND d.current_id IS NOT NULL
+                         GROUP BY c.id ORDER BY c.name""")
+    return render_template("home.html", categories=categories,
                            team_members=TEAM if demo else members, demo_team=demo)
 
 
@@ -66,13 +69,24 @@ public.add_app_template_global(brand_logo)
 
 @public.get("/library/")
 def library():
-    name = request.args.get("category")
+    name = request.args.get("category") or None
+    query = request.args.get("q", "").strip()[:150]
     categories = rows("SELECT * FROM portal_category ORDER BY name")
     if name and not any(category["name"] == name for category in categories):
         abort(404)
-    docs = rows("""SELECT d.*,c.name AS category FROM portal_document d JOIN portal_category c ON c.id=d.category_id
+    docs = rows("""SELECT d.id,d.title,d.teaser,d.minimum_tier,c.name AS category
+                   FROM portal_document d JOIN portal_category c ON c.id=d.category_id
                    WHERE d.current_id IS NOT NULL AND (? IS NULL OR c.name=?) ORDER BY c.name,d.title""", name, name)
-    return render_template("library.html", categories=categories, category=name,
+    # Only public catalogue text participates, including for signed-in readers.
+    if query:
+        terms = query.casefold().split()
+
+        def matches(doc):
+            text = " ".join((doc["title"], doc["category"], doc["teaser"])).casefold()
+            return all(term in text for term in terms)
+
+        docs = [doc for doc in docs if matches(doc)]
+    return render_template("library.html", categories=categories, category=name, query=query,
                            rows=[(doc, allowed(doc)) for doc in docs])
 
 

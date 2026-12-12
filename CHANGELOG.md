@@ -4,7 +4,8 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## Unreleased
 
-- Redesigned the homepage, document library, and management interface with responsive layouts and a forest-green default palette.
+- Redesigned the portal with a lighthouse illustration, responsive category folders and matching document covers. The navy palette replaces the previous default colours. Custom colour pairs are preserved.
+- Added search across published titles, category names and public teasers, plus published document counts on the homepage.
 
 ## [v1.3](https://github.com/roelsroels/trust-centre/releases/tag/v1.3) · 2026-12-02
 

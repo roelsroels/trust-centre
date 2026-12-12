@@ -1,52 +1,62 @@
 {% extends "base.html" %}
+{% from "catalogue.html" import icon, search %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<div class="home-intro">
-  <section class="hero">
-    {% if brand.name != 'Trust Centre' %}<p class="hero-company">{{ brand.name }}</p>{% endif %}
-    <h1>Trust Centre</h1>
-    <p class="hero-introduction preserve-lines">{{ brand.introduction }}</p>
-    <a class="button hero-action" href="{{ url_for('public.library') }}">Browse documents <span aria-hidden="true">→</span></a>
-  </section>
+<section class="hero">
+  <div class="wrap">
+    <h1>Trust <em>Centre</em><span aria-hidden="true">.</span></h1>
+    {% if brand.introduction %}<p class="preserve-lines">{{ brand.introduction }}</p>{% endif %}
+    {{ search() }}
+  </div>
+</section>
+<div class="wrap">
   {% if categories %}
-  <nav class="category-directory" aria-labelledby="category-heading">
-    <h2 id="category-heading">Browse by category</h2>
-    <ul>
+  <nav class="directory" aria-label="Browse by category">
+    <div class="page-heading">
+      <h2>Document library</h2>
+      <a class="text-action" href="{{ url_for('public.library') }}">View all documents {{ icon('arrow') }}</a>
+    </div>
+    <ul class="folders">
       {% for category in categories %}
-      <li><a href="{{ url_for('public.library') }}?category={{ category.name|urlencode }}">
-        <span class="directory-name">{{ category.name }}</span>
-        <span class="directory-arrow" aria-hidden="true">↗</span>
-        {% if category.description %}<span class="directory-description">{{ category.description }}</span>{% endif %}
-      </a></li>
+      <li>
+        <a class="folder" data-cover="{{ category.name|lower }}" href="{{ url_for('public.library', category=category.name) }}">
+          <span class="folder-tab">{{ category.total }} document{{ 's' if category.total != 1 }}</span>
+          <span class="folder-front">
+            <span class="folder-symbols">{{ icon(category.name|lower) }}{{ icon('diagonal') }}</span>
+            <span class="directory-name">{{ category.name }}</span>
+            {% if category.description %}<span class="directory-description">{{ category.description }}</span>{% endif %}
+          </span>
+        </a>
+      </li>
       {% endfor %}
     </ul>
   </nav>
   {% endif %}
+  <section class="team" id="team">
+    <div class="page-heading">
+      <h2>Compliance team</h2>
+      {% if staff %}<a class="text-action" href="{{ url_for('manage.team') }}">Edit team members {{ icon('arrow') }}</a>{% endif %}
+    </div>
+    <div class="preserve-lines">{{ brand.team }}</div>
+    {% if team_members %}
+    <div class="team-profiles">
+      {% for member in team_members %}
+      <article class="profile">
+        {% if demo_team %}
+        <div class="portrait portrait-{{ member.portrait }}" aria-hidden="true"></div>
+        {% elif member.photo_id %}
+        <img class="team-photo" src="{{ url_for('public.homepage_image', identifier=member.photo_id) }}" alt="" loading="lazy">
+        {% endif %}
+        <div>
+          <h3>{{ member.name }}</h3>
+          <p class="role">{{ member.role }}</p>
+          <p>{{ member.expertise }}</p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% if demo_team %}<p class="demo-note">Fictional team · AI-generated portraits</p>{% endif %}
+    {% endif %}
+  </section>
 </div>
-<section class="section team">
-  <div class="team-heading">
-    <h2>Compliance team</h2>
-    {% if staff %}<a href="{{ url_for('manage.team') }}">Edit team members</a>{% endif %}
-  </div>
-  <div class="preserve-lines">{{ brand.team }}</div>
-  {% if team_members %}
-  <div class="team-profiles">
-    {% for member in team_members %}
-    <article class="profile">
-      {% if demo_team %}
-      <div class="portrait portrait-{{ member.portrait }}" aria-hidden="true"></div>
-      {% elif member.photo_id %}
-      <img class="team-photo" src="{{ url_for('public.homepage_image', identifier=member.photo_id) }}" alt="" loading="lazy">
-      {% endif %}
-      <div>
-        <h3>{{ member.name }}</h3>
-        <p class="role">{{ member.role }}</p>
-        <p>{{ member.expertise }}</p>
-      </div>
-    </article>
-    {% endfor %}
-  </div>
-  {% if demo_team %}<p class="demo-note">Fictional team · AI-generated portraits</p>{% endif %}
-  {% endif %}
-</section>
 {% endblock %}

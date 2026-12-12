@@ -113,6 +113,10 @@ def initialize():
             run("""UPDATE portal_branding SET accent=?, ink=?
                    WHERE lower(accent)='#ff7458' AND lower(ink)='#3f0123'""", DEFAULT_ACCENT, DEFAULT_INK)
             run("UPDATE trust_installed SET version=10")
+        if one("SELECT version FROM trust_installed")["version"] < 11:
+            run("""UPDATE portal_branding SET accent=?, ink=?
+                   WHERE lower(accent)='#254e3e' AND lower(ink)='#192a25'""", DEFAULT_ACCENT, DEFAULT_INK)
+            run("UPDATE trust_installed SET version=11")
         run("""INSERT OR IGNORE INTO trust_font(key,name,regular,medium,italic,medium_italic)
                VALUES ('chromatica','Chromatica','','','','')""")
 
