@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "catalogue.html" import icon, search, cover %}
+{% from "catalogue.html" import icon, search, cover, access_label with context %}
 {% block title %}Documents{% endblock %}
 {% block content %}
 <div class="page-heading library-heading">
@@ -28,8 +28,7 @@
       <p>{{ item.teaser }}</p>
     </div>
     <div class="document-access">
-      {% if item.minimum_tier == public_tier %}<span class="pill">Public</span>
-      {% elif not access %}<span class="required">{{ icon('lock') }} {{ tiers[item.minimum_tier] }} required</span>{% endif %}
+      {{ access_label(item, access) }}
       <a class="text-action" href="{{ url_for('public.document_page', pk=item.id) }}">{{ 'View document' if access else 'Request access' }} {{ icon('arrow') }}</a>
     </div>
   </article>

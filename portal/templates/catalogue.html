@@ -4,6 +4,8 @@
   {% elif name == 'arrow' %}<path d="M3 12h17m-7-7 7 7-7 7"/>
   {% elif name == 'diagonal' %}<path d="M5 19 19 5M6 5h13v13"/>
   {% elif name == 'lock' %}<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>
+  {% elif name == 'globe' %}<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/>
+  {% elif name == 'check' %}<circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5-6"/>
   {% elif name == 'certificates' %}<circle cx="12" cy="9" r="6.8"/><path d="m9 9 2 2 4-4M7.5 14 6 22l6-3 6 3-1.5-8"/>
   {% elif name == 'policies' %}<path d="M12 2c2 2 6 3 9 3 0 9-3 14-9 17C6 19 3 14 3 5c3 0 7-1 9-3Zm-4 9 3 3 5-6"/>
   {% elif name == 'reports' %}<path d="M4 3v17h17M9 15v-4m5 4V4m5 11V8"/>
@@ -14,6 +16,16 @@
 
 {% macro cover(category) -%}
 <span class="book" data-cover="{{ category|lower }}" aria-hidden="true">{{ icon(category|lower) }}</span>
+{%- endmacro %}
+
+{% macro access_label(item, access) -%}
+  {% if item.minimum_tier == public_tier %}
+    <span class="access-label">{{ icon('globe') }} <span>Public</span></span>
+  {% elif access %}
+    <span class="access-label">{{ icon('check') }} {{ tiers[item.minimum_tier] }} or higher</span>
+  {% else %}
+    <span class="access-label restricted">{{ icon('lock') }} {{ tiers[item.minimum_tier] }} required</span>
+  {% endif %}
 {%- endmacro %}
 
 {% macro search(query='', category=none) %}

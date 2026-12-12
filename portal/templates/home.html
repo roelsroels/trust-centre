@@ -4,7 +4,8 @@
 {% block content %}
 <section class="hero">
   <div class="wrap">
-    <h1>Trust <em>Centre</em><span aria-hidden="true">.</span></h1>
+    <div class="hero-label">{{ icon('policies') }} Security &amp; compliance</div>
+    <h1>Trust Centre</h1>
     {% if brand.introduction %}<p class="preserve-lines">{{ brand.introduction }}</p>{% endif %}
     {{ search() }}
   </div>

@@ -44,7 +44,7 @@
           </div>
           <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button class="outline" type="submit">Sign out</button></form>
         {% else %}
-          <a class="button" href="{{ url_for('auth.login') }}">Sign in {{ icon('arrow') }}</a>
+          <a class="button" href="{{ url_for('auth.login') }}">{{ icon('lock') }} Sign in</a>
         {% endif %}
       </div>
     </div>
