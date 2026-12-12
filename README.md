@@ -8,7 +8,7 @@
 
 Publish compliance reports, certificates, and policies in a branded, self-hosted portal. Customers can browse the public library, request an account or a higher access tier, and subscribe to document updates. Manage documents, versions, agreements, customers, and branding from the same site. The app uses Flask, SQLite, private PDF storage, and SMTP.
 
-See the [changelog](CHANGELOG.md) for release history.
+[View screenshots](#screenshots) · [Changelog](CHANGELOG.md)
 
 ## Run behind a reverse proxy
 
@@ -105,19 +105,33 @@ Use a separate demo data volume if you also run a real portal. The demo command 
 
 ## Screenshots
 
-Captured from a local Trust Centre using the fictional Alder Quay Systems demo.
+The homepage and sign-in page show the live Roels Cyber Corp portal. The library and dashboard use fictional accounts and sample documents.
 
 ### Homepage
 
-![Trust Centre homepage with document categories and the fictional compliance team](docs/screenshots/homepage.jpg)
+![Roels Cyber Corp homepage with a lighthouse, document search, category folders and the compliance team](docs/screenshots/security-home.jpg)
+
+<details>
+<summary>Sign-in page</summary>
+
+![Sign-in form with links to reset a password or request an account](docs/screenshots/security-sign-in.jpg)
+
+</details>
 
 ### Document library
 
-![Certificate library showing an available document and a document that requires Pro access](docs/screenshots/document-library.jpg)
+![A Basic user can view the ISO/IEC 27001 certificate and request Pro access to the ISO 9001 certificate](docs/screenshots/security-library.jpg)
 
 ### Manage dashboard
 
-![Manage dashboard with sections for documents, accounts, requests, categories, subscribers, and settings](docs/screenshots/manage-dashboard.jpg)
+![Manage dashboard with sections for documents, accounts, requests, categories, subscribers and settings](docs/screenshots/security-manage.jpg)
+
+### Mobile
+
+<p align="center">
+  <img src="docs/screenshots/security-mobile-home.jpg" alt="Mobile homepage with search and document folders" width="40%">
+  <img src="docs/screenshots/security-mobile-library.jpg" alt="Mobile certificate library with access levels and actions" width="40%">
+</p>
 
 ## Optional local document chat
 
