@@ -12,6 +12,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from .account_requests import approve_request, email_address, request_account
 from .auth import hash_password, password_error, reset_message, revoke_sessions
 from .chat_index import chat_enabled
+from .chat_providers import provider, translation_target
 from .db import now, one, rows, run, write
 from .fonts import STYLES, font_choices, font_url
 from .homepage_images import ACCEPT, prepare_image, save_image
@@ -155,13 +156,18 @@ def edit_document(identifier=None):
     revisions = rows("SELECT * FROM portal_revision WHERE document_id=? ORDER BY created DESC,id DESC", identifier) if doc else []
     acceptances = rows("""SELECT a.*,u.email FROM portal_acceptance a LEFT JOIN portal_account u ON u.id=a.user_id
                           WHERE document_id=? ORDER BY accepted DESC""", identifier) if doc else []
-    index = one("SELECT * FROM trust_chat_document WHERE document_id=?", identifier) if doc else None
+    backend = provider()
+    index = one("""SELECT c.*, a.destination=? AND a.revision_id=? AS approved
+                   FROM trust_chat_document c LEFT JOIN trust_chat_approval a USING(document_id)
+                   WHERE c.document_id=?""", backend.destination, doc["current_id"], identifier) if doc else None
     values = dict(doc) if doc else {"retain_previous": 3, "minimum_tier": 10, "revision": "1.0"}
     values["use_in_chat"] = bool(index)
-    fields.append(field("use_in_chat", "Use in chat", "checkbox",
-                        help="Customers can ask about the current published PDF when they have access and have accepted any agreement."))
+    help_text = "Index the current published PDF locally. Access levels and agreements still apply."
+    if backend.destination:
+        help_text += " Approve excerpts for each published version in Chat assistant settings."
+    fields.append(field("use_in_chat", "Use in chat", "checkbox", help=help_text))
     return form(doc["title"] if doc else "Add a document", "documents", fields, obj=doc,
-                values=values, chat_index=index, revisions=revisions, acceptances=acceptances,
+                values=values, chat_index=index, backend=backend, revisions=revisions, acceptances=acceptances,
                 label="Save settings" if doc else "Upload draft")
 
 
@@ -175,19 +181,61 @@ def retry_chat_index(identifier):
 
 @manage.route("/settings/chat/", methods=["GET", "POST"])
 def chat_settings():
-    model_configured = bool(current_app.config["CHAT_MODEL"])
+    backend = provider()
     if request.method == "POST":
         enabled = request.form.get("enabled") == "on"
-        if enabled and not model_configured:
-            flash("Set CHAT_MODEL in the server configuration before enabling chat.")
+        if enabled and backend.error:
+            flash(backend.error)
+        elif request.form.get("destination", "") != backend.destination:
+            flash("The provider changed. Review the current settings before saving.")
         else:
-            run("""INSERT INTO trust_chat_settings(id, enabled) VALUES (1, ?)
-                   ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled""", int(enabled))
+            with write():
+                run("DELETE FROM trust_chat_approval WHERE destination<>?", backend.destination)
+                run("""INSERT INTO trust_chat_settings(id, enabled, destination) VALUES (1, ?, ?)
+                       ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, destination=excluded.destination""",
+                    int(enabled), backend.destination)
             flash("Chat settings saved.")
-            return redirect(url_for("manage.chat_settings"))
-    return form("Ask Trust Centre", "chat_settings", [
+        return redirect(url_for("manage.chat_settings"))
+    sources = rows("""
+        SELECT d.id, d.title, d.current_id, d.minimum_tier, d.agreement<>'' AS has_agreement,
+               r.label, c.indexed_revision, c.error, a.destination=? AND a.revision_id=d.current_id AS approved
+        FROM trust_chat_document c JOIN portal_document d ON d.id=c.document_id
+        LEFT JOIN portal_revision r ON r.id=d.current_id AND r.document_id=d.id AND r.published IS NOT NULL
+        LEFT JOIN trust_chat_approval a ON a.document_id=d.id
+        ORDER BY d.title
+    """, backend.destination)
+    return form("Chat assistant", "chat_settings", [
         field("enabled", "Enable chat for signed-in customers", "checkbox"),
-    ], values={"enabled": chat_enabled()}, model_configured=model_configured)
+    ], values={"enabled": chat_enabled()}, backend=backend, sources=sources,
+        translation_target=translation_target(), translation_configured=bool(
+            current_app.config["DEEPL_API_KEY"] or current_app.config["DEEPL_TARGET_LANG"]))
+
+
+@manage.post("/documents/<int:identifier>/chat-sharing/")
+def chat_sharing(identifier):
+    backend = provider()
+    action = request.form.get("sharing")
+    revision = request.form.get("revision", type=int)
+    if (action not in {"allow", "stop"} or not backend.destination
+            or request.form.get("destination") != backend.destination):
+        abort(400)
+    with write():
+        if action == "stop":
+            run("DELETE FROM trust_chat_approval WHERE document_id=? AND revision_id=? AND destination=?",
+                identifier, revision, backend.destination)
+            flash("Excerpt sharing stopped.")
+        elif backend.error or not chat_enabled() or not one("""
+            SELECT 1 FROM trust_chat_document c JOIN portal_document d ON d.id=c.document_id
+            JOIN portal_revision r ON r.id=d.current_id AND r.document_id=d.id
+            WHERE d.id=? AND d.current_id=? AND r.published IS NOT NULL
+        """, identifier, revision):
+            flash("Check the chat settings and current published version before approving excerpts.")
+        else:
+            run("""INSERT INTO trust_chat_approval(document_id, revision_id, destination) VALUES (?, ?, ?)
+                   ON CONFLICT(document_id) DO UPDATE SET revision_id=excluded.revision_id,
+                   destination=excluded.destination""", identifier, revision, backend.destination)
+            flash(f"Approved excerpts from this version for {backend.label}.")
+    return redirect(url_for("manage.chat_settings", _anchor=f"source-{identifier}"))
 
 
 @manage.post("/documents/<int:identifier>/upload/")

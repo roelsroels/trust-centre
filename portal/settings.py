@@ -32,5 +32,10 @@ MAIL_CONSOLE = os.getenv("MAIL_CONSOLE") == "1"
 
 SSO_CLIENT_SECRET = os.getenv("SSO_CLIENT_SECRET", "")
 
+CHAT_PROVIDER = os.getenv("CHAT_PROVIDER", "ollama").strip().lower()
 CHAT_MODEL = os.getenv("CHAT_MODEL", "").strip()
 CHAT_OLLAMA_URL = os.getenv("CHAT_OLLAMA_URL", "http://ollama:11434").rstrip("/")
+CHAT_API_KEY = os.getenv("CHAT_API_KEY", "").strip()
+CHAT_API_URL = os.getenv("CHAT_API_URL", "").strip()
+DEEPL_API_KEY = os.getenv("DEEPL_API_KEY", "").strip()
+DEEPL_TARGET_LANG = os.getenv("DEEPL_TARGET_LANG", "").strip().upper()

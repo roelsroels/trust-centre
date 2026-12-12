@@ -22,6 +22,7 @@ from joserfc.jwk import RSAKey
 from .app import create_app
 from .auth import signature
 from .chat_index import index_next
+from .chat_providers import generate_answer, provider
 from .db import initialize, now, one, rows, run
 from .email_content import branded_email
 from .services import send
@@ -34,7 +35,9 @@ class PortalFlows(unittest.TestCase):
     def setUp(self):
         data = self.enterContext(tempfile.TemporaryDirectory())
         self.app = create_app(TESTING=True, LOCAL=True, DATA_DIR=Path(data), SECRET_KEY="fixture-key",
-                              SESSION_COOKIE_SECURE=False, TRUSTED_HOSTS=["localhost"])
+                              SESSION_COOKIE_SECURE=False, TRUSTED_HOSTS=["localhost"],
+                              CHAT_PROVIDER="ollama", CHAT_MODEL="", CHAT_API_KEY="", CHAT_API_URL="",
+                              DEEPL_API_KEY="", DEEPL_TARGET_LANG="")
         with self.app.app_context():
             initialize()
             self.admin = self.account("admin", staff=True)
@@ -169,6 +172,155 @@ class PortalFlows(unittest.TestCase):
             self.assertEqual(one("SELECT count(*) FROM trust_chat_passage WHERE document_id=?", allowed_doc)[0], 0)
             run("DELETE FROM trust_chat_document WHERE document_id=?", nda_doc)
             self.assertEqual(one("SELECT count(*) FROM trust_chat_passage WHERE document_id=?", nda_doc)[0], 0)
+
+    def test_api_chat_requires_explicit_provider_and_revision_approval(self):
+        settings = "/manage/settings/chat/"
+        self.sign_in("admin", staff=True)
+        doc, rev = self.upload()
+        self.assertEqual(self.post(f"/manage/documents/{doc}/versions/{rev}/publish/").status_code, 302)
+        with self.app.app_context():
+            # Simulate an existing local installation and exercise its upgrade.
+            run("ALTER TABLE trust_chat_settings DROP COLUMN destination")
+            run("INSERT INTO trust_chat_settings(id,enabled) VALUES (1,1)")
+            initialize()
+            run("INSERT INTO trust_chat_document(document_id,indexed_revision) VALUES (?,?)", doc, rev)
+            run("INSERT INTO trust_chat_passage VALUES (?,?,2,?)", doc, rev, "Audit evidence " + "x" * 900 + " tail")
+        self.app.config.update(CHAT_MODEL="test-model")
+        self.assertEqual(self.client.get("/ask/").status_code, 200)
+        self.app.config.update(CHAT_PROVIDER="openai", CHAT_API_KEY="test-provider-secret")
+        self.assertEqual(self.client.get("/ask/").status_code, 404)
+        page = self.client.get(settings).data
+        self.assertNotIn(b"test-provider-secret", page)
+        destination = re.search(rb'name="destination" value="([^"]+)"', page).group(1).decode()
+        self.post(settings, {"enabled": "on", "destination": destination})
+        share = f"/manage/documents/{doc}/chat-sharing/"
+        approve = {"destination": destination, "sharing": "allow", "revision": rev}
+        question = {"destination": destination, "question": "Audit evidence?"}
+        with patch("portal.chat_providers.requests.Session.post") as model:
+            self.post("/ask/", question)
+            model.assert_not_called()
+            self.post(share, {**approve, "revision": rev + 1}, source=settings)
+            self.assertIn(b"No sharing", self.client.get(settings).data)
+            self.post(share, approve, source=settings)
+            self.assertIn(b"Stop sharing", self.client.get(settings).data)
+            self.assertIn(b"Manage sharing", self.client.get(f"/manage/documents/{doc}/").data)
+            admin = self.client
+            self.client = self.app.test_client()
+            self.sign_in("reader")
+            self.assertEqual(self.post(share, approve, source="/ask/").status_code, 403)
+            self.assertIn(b"OpenAI", self.client.get("/ask/").data)
+            self.post("/ask/", question)  # Below the minimum tier.
+            with self.app.app_context():
+                run("UPDATE portal_account SET tier=30 WHERE id=?", self.reader)
+            self.post("/ask/", question)  # Agreement outstanding.
+            model.assert_not_called()
+            self.post(f"/documents/{doc}/agreement/", {
+                "agree": "yes", "digest": hashlib.sha256(b"Keep this private.").hexdigest(),
+            }, source=f"/documents/{doc}/")
+            self.assertEqual(self.post("/ask/", {"question": "Audit?"}).status_code, 409)
+            self.post("/ask/", {**question, "question": "What is a unicorn?"})
+            model.assert_not_called()
+            model.return_value.status_code = 200
+            part = {"type": "output_text", "text": "Audit finding [1]."}
+            model.return_value.json.return_value = {"status": "completed", "output": [
+                {"type": "reasoning"}, {"type": "message", "content": [part]}]}
+            result = self.post("/ask/", question)
+            self.assertIn(b"Audit finding [1].", result.data)
+            self.assertIn(f"/documents/{doc}/files/{rev}/?view=1#page=2".encode(), result.data)
+            self.assertEqual(model.call_args.args[0], "https://api.openai.com/v1/responses")
+            kwargs = model.call_args.kwargs
+            self.assertFalse(kwargs["allow_redirects"])
+            self.assertFalse(kwargs["json"]["store"])
+            self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-provider-secret")
+            self.assertIn("[1] Audit evidence ", kwargs["json"]["input"])
+            for private in ("tail", "reader@example.com", "Audit report", "Keep this private.", "test-provider-secret"):
+                self.assertNotIn(private, str(kwargs["json"]))
+            part["text"] = "Bad reference [1] [999]."
+            self.assertNotIn(b"Bad reference", self.post("/ask/", question).data)
+            model.return_value.status_code = 429
+            self.assertIn(b"Matching pages", self.post("/ask/", question).data)
+            model.reset_mock()
+            self.client = admin
+            self.post(share, {**approve, "sharing": "stop"}, source=settings)
+            self.assertIn(b"No sharing", self.client.get(settings).data)
+            self.post(share, approve, source=settings)
+            with self.app.app_context():
+                run("UPDATE portal_document SET current_id=NULL WHERE id=?", doc)
+                self.assertIsNone(one("SELECT * FROM trust_chat_approval"))
+            self.app.config.update(CHAT_MODEL="different-model")
+            self.assertEqual(self.client.get("/ask/").status_code, 404)
+            model.assert_not_called()
+
+    def test_deepl_is_optional_and_only_receives_the_question(self):
+        self.sign_in("admin", staff=True)
+        self.app.config.update(CHAT_MODEL="test", DEEPL_API_KEY="translation-key:fx", DEEPL_TARGET_LANG="EN-GB")
+        self.post("/manage/settings/chat/", {"enabled": "on"})
+        doc, rev = self.upload()
+        with self.app.app_context():
+            run("UPDATE portal_revision SET published=? WHERE id=?", now(), rev)
+            run("UPDATE portal_document SET current_id=?,agreement='' WHERE id=?", rev, doc)
+            run("INSERT INTO trust_chat_document(document_id,indexed_revision) VALUES (?,?)", doc, rev)
+            run("INSERT INTO trust_chat_passage VALUES (?,?,1,?)", doc, rev, "Retention period is 24 months.")
+        question = {"question": "Welke bewaartermijn geldt?"}
+        with patch("portal.chat_providers.post_json") as post:
+            self.post("/ask/", question)
+            post.assert_not_called()
+            translated = {"translations": [{"text": "What retention period applies?"}]}
+            response = {"message": {"content": "24 maanden [1]."}}
+            post.side_effect = [translated, response]
+            result = self.post("/ask/", {**question, "translate": "on"})
+            self.assertIn(b"24 maanden [1].", result.data)
+            translation, model = post.call_args_list
+            self.assertEqual(translation.args[:3], ("https://api-free.deepl.com/v2/translate",
+                             {"Authorization": "DeepL-Auth-Key translation-key:fx"},
+                             {"text": [question["question"]], "target_lang": "EN-GB"}))
+            self.assertIn(question["question"], model.args[2]["messages"][1]["content"])
+            self.assertEqual(model.args[1], {})
+            post.side_effect = [requests.ReadTimeout, response]
+            result = self.post("/ask/", {"question": "Retention?", "translate": "on"})
+            self.assertIn(b"DeepL was unavailable", result.data)
+            self.assertIn(b"24 maanden [1].", result.data)
+
+            def revoke_while_translating(*args):
+                run("DELETE FROM trust_chat_document WHERE document_id=?", doc)
+                return translated
+
+            post.reset_mock()
+            post.side_effect = revoke_while_translating
+            result = self.post("/ask/", {**question, "translate": "on"})
+            self.assertEqual(post.call_count, 1)
+            self.assertNotIn(b"24 maanden", result.data)
+
+    def test_provider_formats_and_invalid_configuration(self):
+        self.app.config.update(CHAT_MODEL="example", CHAT_API_KEY="test-api-key",
+                               CHAT_API_URL="https://gateway.example.com/v1/chat/completions")
+        with self.app.app_context(), patch("portal.chat_providers.requests.Session.post") as post:
+            post.return_value.status_code = 200
+            for name, hostname in (("gemini", "generativelanguage.googleapis.com"), ("mistral", "api.mistral.ai"),
+                                   ("openai-compatible", "gateway.example.com"), ("anthropic", "api.anthropic.com")):
+                with self.subTest(provider=name):
+                    self.app.config.update(CHAT_PROVIDER=name)
+                    claude = name == "anthropic"
+                    answer = "Example [1]"
+                    post.return_value.json.return_value = (
+                        {"content": [{"type": "text", "text": answer}]} if claude else
+                        {"choices": [{"message": {"content": answer}}]})
+                    self.assertEqual(generate_answer(provider(), "Question", [{"body": "Evidence"}]), answer)
+                    self.assertEqual(urlsplit(post.call_args.args[0]).hostname, hostname)
+                    self.assertFalse(post.call_args.kwargs["allow_redirects"])
+                    self.assertIn("Evidence", post.call_args.kwargs["json"]["messages"][-1]["content"])
+                    headers = post.call_args.kwargs["headers"]
+                    self.assertEqual(headers["x-api-key" if claude else "Authorization"],
+                                     "test-api-key" if claude else "Bearer test-api-key")
+            self.app.config.update(CHAT_PROVIDER="openai-compatible")
+            for url in ("http://example.org/chat/completions", "https://user@host/chat/completions",
+                        "https://example.org/chat/completions?key=abc", "https://example.org"):
+                self.app.config.update(CHAT_API_URL=url)
+                self.assertTrue(provider().error)
+            self.app.config.update(CHAT_PROVIDER="openai", CHAT_API_KEY="")
+            self.assertTrue(provider().error)
+            self.app.config.update(CHAT_PROVIDER="unknown")
+            self.assertTrue(provider().error)
 
     def test_manage_homepage_logo_and_team(self):
         settings = "/manage/settings/"

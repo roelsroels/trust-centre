@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS trust_team_member (
 
 CREATE TABLE IF NOT EXISTS trust_chat_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
+    destination TEXT NOT NULL DEFAULT '',
     enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
 );
 
@@ -101,6 +102,19 @@ CREATE TABLE IF NOT EXISTS trust_chat_document (
     indexed_revision INTEGER,
     error TEXT
 );
+
+CREATE TABLE IF NOT EXISTS trust_chat_approval (
+    document_id INTEGER PRIMARY KEY REFERENCES trust_chat_document(document_id) ON DELETE CASCADE,
+    revision_id INTEGER NOT NULL REFERENCES portal_revision(id) ON DELETE CASCADE,
+    destination TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS trust_chat_revoke_approval
+AFTER UPDATE OF current_id ON portal_document
+WHEN OLD.current_id IS NOT NEW.current_id
+BEGIN
+    DELETE FROM trust_chat_approval WHERE document_id = NEW.id;
+END;
 
 CREATE VIRTUAL TABLE IF NOT EXISTS trust_chat_passage USING fts5(
     document_id UNINDEXED, revision_id UNINDEXED, page UNINDEXED, body

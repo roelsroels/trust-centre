@@ -8,7 +8,7 @@
 
 Publish compliance reports, certificates, and policies in a branded, self-hosted portal. Customers can browse the public library, request an account or a higher access tier, and subscribe to document updates. Manage documents, versions, agreements, customers, and branding from the same site. The app uses Flask, SQLite, private PDF storage, and SMTP.
 
-[View screenshots](#screenshots) · [Changelog](CHANGELOG.md)
+[View screenshots](#screenshots) · [Document chat](#optional-document-chat) · [Changelog](CHANGELOG.md)
 
 ## Run behind a reverse proxy
 
@@ -133,9 +133,71 @@ The homepage and sign-in page show the live Roels Cyber Corp portal. The library
   <img src="docs/screenshots/security-mobile-library.jpg" alt="Mobile certificate library with access levels and actions" width="40%">
 </p>
 
-## Optional local document chat
+## Optional document chat
 
-Trust Centre can answer questions from approved PDFs for signed-in customers. The assistant uses current published revisions, applies the same access tiers and agreements as the library, and links to the source pages. Questions are handled individually and the portal does not save conversations.
+**Ask Trust Centre** lets signed-in customers ask questions about selected PDFs. Choose one answer provider per installation. A hosted API handles generation without running Ollama or a GPU on the portal server. Local Ollama remains the default. Chat starts disabled.
+
+### How uploaded PDFs become the knowledge base
+
+1. Select **Use in chat** under **Manage → Documents**. Once chat is enabled, the offline indexer extracts text from the current published version into a local SQLite full-text index. It records page numbers and rebuilds the index when a new version goes live. Image-only PDFs need a text layer. Encrypted PDFs and files over 300 pages are skipped.
+2. With an API provider, go to **Manage → Settings → Chat assistant → Document sources** and choose **Allow excerpts** for each version that may be shared. Existing local selections start unapproved. Publishing or restoring a version clears approval. Changing the provider, API endpoint or model requires enabling chat for that configuration and approving its sources.
+3. When a customer asks a question, the portal searches for matching words in eligible documents. Access levels and agreement acceptance work as they do for downloads. For example, a Basic customer cannot get a Pro certificate through chat. If there is no match, the answer provider receives nothing.
+4. The provider receives instructions, the question (up to 500 characters) and at most two numbered excerpts (up to 850 characters each). The PDF files, search index and account records stay on the server. No training or hosted file store is needed. The portal checks access again before showing an answer, validates citation numbers and links them to the published PDF pages. A citation cannot guarantee accuracy. Check the original wording.
+
+Each question stands alone. The portal does not save chat history. Excerpts or questions can contain confidential information. Review the provider's terms, retention settings and your sharing permissions before enabling an API. OpenAI requests set `store: false`. [Other retention rules can still apply](https://developers.openai.com/api/docs/guides/your-data). **Stop sharing** prevents future use of a version by the API. It cannot recall data already sent. Uncheck **Use in chat** to remove a document's passages from the local index too.
+
+<details>
+<summary>See how administrators approve individual document versions</summary>
+
+![Document sources in Chat assistant settings with one sample certificate approved for OpenAI and five documents kept local](docs/screenshots/chat-sources.jpg)
+
+</details>
+
+### Set up a hosted chat API
+
+1. Set these values in the server's private `.env`. This example uses the [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/). Replace the placeholder with your own API key. Use a model available to your API account.
+
+   ```dotenv
+   CHAT_PROVIDER=openai
+   CHAT_MODEL=gpt-4.1-mini
+   CHAT_API_KEY=replace-with-your-provider-key
+   COMPOSE_PROFILES=chat-api
+   ```
+
+   | CHAT_PROVIDER | API |
+   | --- | --- |
+   | `openai` | [OpenAI Responses](https://developers.openai.com/api/docs/quickstart) |
+   | `anthropic` | [Anthropic Claude Messages](https://platform.claude.com/docs/en/api/messages/create) |
+   | `gemini` | [Google Gemini Chat Completions](https://ai.google.dev/gemini-api/docs/openai) |
+   | `mistral` | [Mistral Chat Completions](https://docs.mistral.ai/api/endpoint/chat) |
+   | `openai-compatible` | A trusted HTTPS gateway with Bearer authentication, `messages` and `max_tokens`. Also set `CHAT_API_URL` to the full endpoint, such as `https://gateway.example.com/v1/chat/completions`. |
+
+   Use the matching key and model ID when changing providers. API usage may incur charges. Keep keys out of Git. The supplied Compose file passes the keys only to the web service. If you use a custom storage location, mount it at `/data` for `chat-indexer` as well.
+
+2. Start or update the web, mail and offline indexing services. The `chat-api` profile in `.env` also applies to future `./update.sh` runs. It leaves Ollama out of the stack.
+
+   ```sh
+   docker compose --profile chat-api up -d --build web mail chat-indexer
+   ```
+
+3. In **Manage → Settings → Chat assistant**, check the provider and model, enable chat and save. Select and approve documents as described above. Wait for **Indexed** and **Excerpts allowed**, then try a question containing a term from the PDF. On a timeout or API error, the portal offers matching page links. It never switches to a different provider automatically.
+
+### Optional DeepL question translation
+
+For customers asking in a different language from the PDFs, set a [DeepL API key](https://developers.deepl.com/docs/getting-started/auth) and the [target language](https://developers.deepl.com/api-reference/translate/request-translation) of the documents. This example targets English. For Dutch PDFs, use `NL`.
+
+```dotenv
+DEEPL_API_KEY=replace-with-your-deepl-key
+DEEPL_TARGET_LANG=EN-GB
+```
+
+Apply the change to the web service.
+
+```sh
+docker compose up -d --no-deps web
+```
+
+Customers opt in separately for each question. DeepL receives only the question for translation, potentially even when search finds no match. The portal searches using translated and original terms. The answer model sees the original question and the approved excerpts and is asked to reply in the customer's language. If translation fails, search continues with the original wording. Leave the DeepL settings empty to keep translation off, including on local-only installations.
 
 ### Set up chat with bundled Ollama
 
@@ -144,6 +206,7 @@ Run the commands below from the portal's deployment directory.
 1. Add the model name to `.env`. This small model is a starting point for CPU-only hosts.
 
    ```dotenv
+   CHAT_PROVIDER=ollama
    CHAT_MODEL=qwen2.5:1.5b
    ```
 
@@ -160,13 +223,14 @@ Run the commands below from the portal's deployment directory.
    ```
 
 4. Open **Manage → Settings → Chat assistant** and enable chat.
-5. In **Manage → Documents**, select a document, check **Use in chat**, and save. Its edit page shows when the current published revision is ready. Image-only PDFs need a text layer before they can be indexed. Encrypted PDFs and PDFs over 300 pages are skipped with a status message.
+5. In **Manage → Documents**, check **Use in chat** and save. With local Ollama, the current published version is available once indexed.
 
 ### Use a separate Ollama host
 
 Disable cloud features on your Ollama server and keep the connection within a trusted network. Set its private address and the name of an installed model in the portal's `.env`.
 
 ```dotenv
+CHAT_PROVIDER=ollama
 CHAT_OLLAMA_URL=http://ollama.internal:11434
 CHAT_MODEL=qwen2.5:1.5b
 ```
@@ -178,6 +242,12 @@ docker compose up -d --build web mail chat-indexer
 ```
 
 ### Upgrade a chat-enabled installation
+
+For an API provider, keep `COMPOSE_PROFILES=chat-api` in `.env` and run the usual update.
+
+```sh
+./update.sh
+```
 
 With bundled Ollama, include the chat profile in the update.
 

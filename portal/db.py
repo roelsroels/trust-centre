@@ -53,6 +53,10 @@ def write():
 def initialize():
     db().executescript(Path(__file__).with_name("schema.sql").read_text())
     with write():
+        columns = {column["name"] for column in rows("PRAGMA table_info(trust_chat_settings)")}
+        if "destination" not in columns:
+            # Existing chat settings only authorise local Ollama.
+            run("ALTER TABLE trust_chat_settings ADD COLUMN destination TEXT NOT NULL DEFAULT ''")
         columns = {column["name"] for column in rows("PRAGMA table_info(portal_branding)")}
         if "show_demo_team" not in columns:
             run("ALTER TABLE portal_branding ADD COLUMN show_demo_team INTEGER NOT NULL DEFAULT 0")

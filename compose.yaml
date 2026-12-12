@@ -14,6 +14,9 @@ services:
     container_name: trust-portal-${COMPOSE_PROJECT_NAME}-mail
     image: trust-centre:local
     env_file: .env
+    environment:
+      CHAT_API_KEY: ""
+      DEEPL_API_KEY: ""
     init: true
     restart: unless-stopped
     depends_on:
@@ -22,9 +25,12 @@ services:
     volumes:
       - portal-data:/data
   chat-indexer:
-    profiles: [chat]
+    profiles: [chat, chat-api]
     image: trust-centre:local
     env_file: .env
+    environment:
+      CHAT_API_KEY: ""
+      DEEPL_API_KEY: ""
     init: true
     restart: unless-stopped
     depends_on:

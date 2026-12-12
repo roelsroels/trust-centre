@@ -115,14 +115,29 @@
     <p>Register this redirect URI with your OpenID Connect provider.</p>
     <p><code>{{ callback }}</code></p>
     <p>Client secret <strong>{{ 'configured' if secret_set else 'missing' }}</strong>. Set <code>SSO_CLIENT_SECRET</code> in the server environment.</p>
-  {% elif section == 'chat_settings' %}
-    <p>{% if model_configured %}The assistant answers from current PDFs marked <strong>Use in chat</strong>.
-      {% else %}Set <code>CHAT_MODEL</code> and start the local model and indexer to enable chat.{% endif %}</p>
   {% elif section == 'font_form' %}
   <p>Use direct HTTPS links to licensed WOFF2 files. If your font host is on another domain, it must allow this site to load the files.</p>
   {% endif %}
   <section class="panel form-panel">
+    {% if section == 'chat_settings' %}
+      <h2>{{ backend.label }}{% if backend.model %} · {{ backend.model }}{% endif %}</h2>
+      {% if backend.error %}<p role="status" class="notice">{{ backend.error }}</p>{% endif %}
+      {% if backend.destination %}
+        <p>For each match, {{ backend.label }} receives the customer's question and up to two short excerpts from approved versions. PDFs and the search index stay on your server.</p>
+        <p>Start the <code>chat-api</code> profile for local indexing. Approve versions below after enabling chat.</p>
+      {% else %}
+        <p>Start Ollama and the PDF indexer to answer questions on your network.</p>
+        <p>To use OpenAI, Claude, Gemini, Mistral or a compatible API, configure <code>CHAT_PROVIDER</code>, <code>CHAT_MODEL</code> and <code>CHAT_API_KEY</code> on the server.</p>
+      {% endif %}
+      {% if translation_target %}
+        <p>Customers can choose to send their question to DeepL for search in {{ translation_target }}.</p>
+      {% elif translation_configured %}
+        <p class="notice">To offer translation, set both DEEPL_API_KEY and a valid DEEPL_TARGET_LANG.</p>
+      {% endif %}
+      <p><a href="https://github.com/roelsroels/trust-centre#optional-document-chat" target="_blank" rel="noopener noreferrer">Chat setup and privacy guide</a></p>
+    {% endif %}
     <form class="manage-form" method="post" enctype="multipart/form-data"{% if action %} action="{{ action }}"{% endif %}>{{ csrf() }}
+      {% if section == 'chat_settings' %}<input type="hidden" name="destination" value="{{ backend.destination }}">{% endif %}
       {% if section == 'documents' %}<input type="hidden" name="chat_opt_in_form" value="1">{% endif %}
       {% for field in fields %}
         {% set value = values.get(field.name, '') %}
@@ -153,7 +168,43 @@
       <div class="actions"><button>{{ label }}</button></div>
     </form>
   </section>
-  {% if obj and section == 'documents' %}
+  {% if section == 'chat_settings' %}
+    <section class="section panel" id="sources">
+      <h2>Document sources</h2>
+      <p>Choose <strong>Use in chat</strong> under <a href="{{ url_for('manage.documents') }}">Documents</a>.
+        Customers need the right access level and must accept any required agreement before chat can use a document.</p>
+      {% if backend.destination and sources %}
+        <p>Only allow excerpts that may be shared with {{ backend.label }}. Each new version needs approval.</p>
+      {% endif %}
+      <ul class="management-list">
+        {% for doc in sources %}
+          <li id="source-{{ doc.id }}">
+            <div>
+              <a href="{{ url_for('manage.edit_document', identifier=doc.id) }}">{{ doc.title }}</a>
+              <span class="metadata">
+                {{ tiers[doc.minimum_tier] }}{% if doc.has_agreement %} · Agreement required{% endif %}
+                {% if doc.label %} · Version {{ doc.label }}{% endif %}
+                · {% if doc.error %}{{ doc.error }}{% elif not doc.label %}Draft{% elif doc.indexed_revision == doc.current_id %}Indexed{% else %}Waiting for indexer{% endif %}
+              </span>
+            </div>
+            {% if backend.destination and doc.label %}
+              <span class="access-label{% if not doc.approved %} restricted{% endif %}">{{ 'Excerpts allowed' if doc.approved else 'No sharing' }}</span>
+              {% if doc.approved or (values.enabled and not backend.error and not doc.error) %}
+                <form method="post" action="{{ url_for('manage.chat_sharing', identifier=doc.id) }}">{{ csrf() }}
+                  <input type="hidden" name="destination" value="{{ backend.destination }}">
+                  <input type="hidden" name="revision" value="{{ doc.current_id }}">
+                  <button class="outline" name="sharing" value="{{ 'stop' if doc.approved else 'allow' }}"
+                    aria-label="{{ 'Stop sharing' if doc.approved else 'Allow excerpts from' }} {{ doc.title }} version {{ doc.label }}">
+                    {{ 'Stop sharing' if doc.approved else 'Allow excerpts' }}
+                  </button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </li>
+        {% else %}<li>No documents selected yet.</li>{% endfor %}
+      </ul>
+    </section>
+  {% elif obj and section == 'documents' %}
     {% if chat_index %}
       <section class="section panel">
         <h2>Chat indexing</h2>
@@ -163,11 +214,15 @@
             {{ csrf() }}<button class="outline">Retry indexing</button>
           </form>
         {% elif chat_index.indexed_revision %}
-          <p>The current revision is ready for chat.</p>
+          <p>The current revision is indexed.</p>
         {% elif not obj.current_id %}
           <p>Publish a revision to start indexing.</p>
         {% else %}
           <p>Waiting for the indexer. Chat must be enabled in Settings.</p>
+        {% endif %}
+        {% if backend.destination and obj.current_id %}
+          <p>{{ 'Excerpts allowed' if chat_index.approved else 'Excerpts not approved' }} for {{ backend.label }}.
+            <a href="{{ url_for('manage.chat_settings', _anchor='source-' ~ obj.id) }}">Manage sharing</a></p>
         {% endif %}
       </section>
     {% endif %}

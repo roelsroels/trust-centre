@@ -4,6 +4,7 @@ from itertools import islice
 from flask import current_app
 from pypdf import PdfReader
 
+from .chat_providers import provider
 from .db import db, one, run, write
 from .services import private_file
 
@@ -16,7 +17,13 @@ class UnsupportedPDF(Exception):
 
 
 def chat_enabled():
-    return bool(one("SELECT 1 FROM trust_chat_settings WHERE id=1 AND enabled=1"))
+    # The offline indexer can check the selected destination without an API key.
+    return bool(one("SELECT 1 FROM trust_chat_settings WHERE id=1 AND enabled=1 AND destination=?",
+                    provider().destination))
+
+
+def chat_available():
+    return not provider().error and chat_enabled()
 
 
 def extract_passages(path):

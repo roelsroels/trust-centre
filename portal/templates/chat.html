@@ -3,14 +3,25 @@
 {% block content %}
 <div class="page-heading"><h1>Ask Trust Centre</h1></div>
 <section class="panel form-panel">
-  <p>Ask a question about the documents you can access. Check the cited policies for the exact wording.</p>
-  <form class="manage-form" method="post" id="ask-form">
+  <p>Ask about documents approved for chat that you can access. Check the cited pages for the exact wording.</p>
+  {% if backend.destination %}
+    <p class="notice">When we find a match, we send your question and up to two short excerpts to
+      <strong>{{ backend.label }}</strong>. Leave sensitive details out of your question.</p>
+  {% endif %}
+  <form class="manage-form" method="post" id="ask-form" action="{{ url_for('chat.ask', _anchor='result') }}">
     {{ csrf() }}
+    <input type="hidden" name="destination" value="{{ backend.destination }}">
     <div>
       <label for="question">Your question</label>
       <textarea id="question" name="question" rows="3" maxlength="500" required
         placeholder="How often are access permissions reviewed?">{{ question|default('') }}</textarea>
     </div>
+    {% if translation_target %}
+      <div class="form-field">
+        <label class="checkbox"><input type="checkbox" name="translate"> Translate my question with DeepL for search ({{ translation_target }})</label>
+        <small>DeepL receives only your question, even if the search finds no matching pages.</small>
+      </div>
+    {% endif %}
     <div class="actions">
       <button type="submit">Ask</button>
       <span role="status" id="ask-progress"></span>
@@ -18,7 +29,7 @@
   </form>
 </section>
 {% if notice or answer %}
-  <section class="section panel form-panel" aria-label="Result">
+  <section class="section panel form-panel" id="result" aria-label="Result">
     {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
     {% if answer %}
       <h2>Answer</h2>

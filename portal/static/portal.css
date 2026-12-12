@@ -262,7 +262,7 @@ dialog:not(:modal) { position: static; margin: 1rem 0 0; }
 dialog::backdrop { background: #10293ecc; }
 .agreement { max-height: 42vh; overflow: auto; background: var(--paper); padding: 1rem; margin-block: 1rem; border-radius: .5rem; }
 .checkbox { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
-.checkbox input { width: 1.2rem; height: 1.2rem; accent-color: var(--accent); }
+.checkbox input { flex: none; width: 1.2rem; height: 1.2rem; accent-color: var(--accent); }
 .preserve-lines { white-space: pre-line; }
 
 /* Management */
