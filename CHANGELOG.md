@@ -2,13 +2,15 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
-## Unreleased
+## [v1.4](https://github.com/roelsroels/trust-centre/releases/tag/v1.4) · 2026-12-13
 
 - Added optional document chat via OpenAI, Claude, Gemini, Mistral and compatible HTTPS endpoints, with local search and per-version excerpt approvals. The new `chat-api` profile runs the PDF indexer without Ollama.
 - Added optional DeepL question translation for multilingual document search. Customers choose whether to use it for each question.
 - Redesigned the portal with a night-time lighthouse illustration, responsive category folders and matching document covers. The navy palette replaces the previous default colours. Custom colour pairs are preserved.
 - Added access labels to the library and document pages to distinguish public documents, included tiers and higher-tier requests.
 - Added search across published titles, category names and public teasers, plus published document counts on the homepage.
+- Updated the README with desktop and mobile screenshots, chat configuration examples and a guide to document sharing.
+- Updated the production image build to install Debian security updates for OpenSSL and glibc.
 
 ## [v1.3](https://github.com/roelsroels/trust-centre/releases/tag/v1.3) · 2026-12-02
 
