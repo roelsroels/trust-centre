@@ -12,8 +12,10 @@ from .auth import auth, hash_password, load_user
 from .cli import register_commands
 from .chat import chat
 from .chat_index import chat_available
+from .csp import html_policy
 from .db import close_db
 from .fonts import BUILTIN, faces
+from .homepage_images import brand_logo
 from .models import TIERS, Tier, button_text
 from .sso import available, configuration, sso
 from .views import branding, public
@@ -53,10 +55,18 @@ def create_app(**overrides):
         brand = branding()
         font_faces = faces(brand["font"])
         oidc = configuration()
+        sso_enabled = available(oidc)
+        nonce = secrets.token_urlsafe(24)
+        g.html_csp = html_policy(
+            nonce, brand_logo(brand), font_faces,
+            oidc_form=sso_enabled and request.endpoint in {"auth.login", "sso.connection"},
+        )
         font_class = brand["font"] if brand["font"] in BUILTIN else "web"
-        return {"brand": brand, "portal_version": __version__, "font_faces": font_faces, "font_class": font_class, "button_text": button_text(brand["accent"]), "user": g.get("user"), "staff": g.get("staff"),
+        return {"style_nonce": nonce, "brand": brand, "portal_version": __version__,
+                "font_faces": font_faces, "font_class": font_class, "button_text": button_text(brand["accent"]),
+                "user": g.get("user"), "staff": g.get("staff"),
                 "chat_available": bool(g.get("user") and chat_available()),
-                "sso_enabled": available(oidc), "sso_label": oidc["label"],
+                "sso_enabled": sso_enabled, "sso_label": oidc["label"],
                 "tiers": TIERS, "public_tier": Tier.PUBLIC, "messages": get_flashed_messages()}
 
     @app.template_filter("shortdate")
@@ -67,6 +77,8 @@ def create_app(**overrides):
 
     @app.after_request
     def secure_response(response):
+        if response.mimetype == "text/html":
+            response.headers.setdefault("Content-Security-Policy", g.get("html_csp") or html_policy())
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = (

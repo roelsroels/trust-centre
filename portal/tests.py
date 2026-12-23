@@ -98,6 +98,42 @@ class PortalFlows(unittest.TestCase):
             revision = one("SELECT * FROM portal_revision")
         return doc["id"], revision["id"]
 
+    def test_html_policy_authorizes_only_the_current_pages_styles(self):
+        nonces = set()
+        for path in ("/", "/", "/account/login/", "/library/", "/missing/"):
+            response = self.client.get(path)
+            policy = response.headers["Content-Security-Policy"]
+            for directive in ("default-src 'none'", "script-src 'self'", "style-src-attr 'none'",
+                              "form-action 'self'", "connect-src 'self'", "base-uri 'none'",
+                              "frame-ancestors 'none'", "object-src 'none'"):
+                self.assertIn(directive, policy.split("; "))
+            self.assertNotIn("unsafe-", policy)
+            nonce = re.search(r"style-src 'self' 'nonce-([A-Za-z0-9_-]{32})'", policy)[1]
+            self.assertNotIn(nonce, nonces)
+            nonces.add(nonce)
+            self.assertIn(f'<style nonce="{nonce}">'.encode(), response.data)
+            self.assertNotIn(b' style="', response.data)
+            self.assertIn(b'--accent: #076e65', response.data)
+
+    def test_csp_follows_configured_assets_without_allowing_extra_scripts(self):
+        with self.app.app_context():
+            run("""INSERT INTO trust_font(key,name,regular,medium,italic,medium_italic)
+                   VALUES ('custom','Custom','https://fonts.example.com:8443/regular.woff2',
+                           'https://fonts.example.com:8443/medium.woff2','','')""")
+            run("UPDATE portal_branding SET font='custom',logo_url='https://images.example.com/brand.png?rev=1'")
+        page = self.client.get("/")
+        policy = page.headers["Content-Security-Policy"]
+        self.assertIn("img-src 'self' https://images.example.com", policy.split("; "))
+        self.assertIn("font-src 'self' https://fonts.example.com:8443", policy.split("; "))
+        self.assertIn("script-src 'self'", policy.split("; "))
+        nonce = re.search(r"'nonce-([^']+)'", policy)[1]
+        self.assertEqual(page.data.count(f'<style nonce="{nonce}">'.encode()), 2)
+        with self.app.app_context():
+            run("UPDATE portal_branding SET logo_url='https://images.example.com;other/logo.png',font='sans'")
+        updated = self.client.get("/").headers["Content-Security-Policy"]
+        self.assertIn("img-src 'self'", updated.split("; "))
+        self.assertIn("font-src 'self'", updated.split("; "))
+
     def test_chat_respects_tiers_agreements_and_revision_changes(self):
         self.app.config["CHAT_MODEL"] = "test-model"
         self.assertEqual(self.client.get("/ask/").status_code, 404)
@@ -425,6 +461,7 @@ class PortalFlows(unittest.TestCase):
         self.assertEqual(self.client.get(path).status_code, 404)
         preview = f"/manage/documents/{doc}/versions/{rev}/preview/"
         with self.client.get(preview) as pdf:
+            self.assertEqual(pdf.headers["Content-Security-Policy"], "sandbox; default-src 'none'")
             self.assertEqual(pdf.data, b"%PDF-1.4\nreport")
         publish = f"/manage/documents/{doc}/versions/{rev}/publish/"
         self.assertEqual(self.post(publish).status_code, 302)
@@ -443,6 +480,7 @@ class PortalFlows(unittest.TestCase):
         digest = re.search(rb'name="digest" value="([^"]+)"', response.data).group(1).decode()
         self.assertEqual(self.post(path + "agreement/", {"digest": digest, "agree": "yes"}, source=path).status_code, 302)
         with self.client.get(download) as pdf:
+            self.assertEqual(pdf.headers["Content-Security-Policy"], "sandbox; default-src 'none'")
             self.assertEqual(pdf.data, b"%PDF-1.4\nreport")
             self.assertEqual(pdf.headers["Cache-Control"], "no-store")
         with self.app.app_context():
@@ -492,7 +530,10 @@ class PortalFlows(unittest.TestCase):
                                           "client_id": "fixture-client", "token_auth": "client_secret_basic"})
             self.assertEqual(result.status_code, 302)
             self.post("/account/logout/", source="/")
-            self.assertIn(b"Continue with Example Provider", self.client.get(login).data)
+            provider_login = self.client.get(login)
+            self.assertIn(b"Continue with Example Provider", provider_login.data)
+            self.assertNotIn("form-action", provider_login.headers["Content-Security-Policy"])
+            self.assertIn("form-action 'self'", self.client.get("/").headers["Content-Security-Policy"])
             unlinked = authorize(self.post(start, source=login))
             self.assertIn("/account/login/", self.client.get(unlinked).location)
             self.sign_in("reader")
@@ -523,6 +564,7 @@ class PortalFlows(unittest.TestCase):
         self.assertEqual(self.post(publish).status_code, 302)
         self.assertIn(b">Public</span>", guest.get("/library/").data)
         with guest.get(file) as pdf:
+            self.assertEqual(pdf.headers["Content-Security-Policy"], "sandbox; default-src 'none'")
             self.assertEqual(pdf.data, b"%PDF-1.4\nreport")
             self.assertEqual(pdf.headers["Cache-Control"], "no-store")
 
@@ -715,7 +757,12 @@ class PortalFlows(unittest.TestCase):
         with patch("portal.auth.send") as send:
             known = self.post("/account/reset/", {"email": "reader@example.com"})
             unknown = self.post("/account/reset/", {"email": "unknown@example.com"})
-            self.assertEqual(known.data, unknown.data)
+            # Compare the entire response except for the per-response CSP style nonce.
+            def without_nonce(response):
+                nonce = re.search(r"'nonce-([^']+)'", response.headers["Content-Security-Policy"])[1]
+                return response.data.replace(f'nonce="{nonce}"'.encode(), b'nonce=""')
+
+            self.assertEqual(without_nonce(known), without_nonce(unknown))
             send.assert_not_called()
             with self.app.app_context():
                 self.assertEqual(len(rows("SELECT id FROM portal_outgoingmail WHERE password_reset=1")), 2)
@@ -809,6 +856,7 @@ class PortalFlows(unittest.TestCase):
             self.assertIn("@font-face", email)
             self.assertIn("https://fonts.example.com/medium.woff2", email)
             self.assertIn("Portal Webfont", email)
+            self.assertNotIn("nonce=", email)
 
     def test_smtp_negotiates_international_mailboxes(self):
         self.app.config.update(MAIL_CONSOLE=False, SMTP_SSL=False)

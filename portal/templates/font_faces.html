@@ -1,5 +1,5 @@
   {% if font_faces %}
-  <style>
+  <style{% if style_nonce %} nonce="{{ style_nonce }}"{% endif %}>
     {% for face in font_faces %}
     @font-face {
       font-family: "Portal Webfont";
