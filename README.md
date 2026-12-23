@@ -338,6 +338,6 @@ To add another font family, use **Add webfont**, supply at least the Regular WOF
 
 ## License
 
-Trust Centre v1.4 is source-available. The current distribution is free for uses permitted by the [PolyForm Noncommercial License 1.0.0](LICENSE). Other uses require a separate paid commercial license from the copyright holder. For example, a for-profit company operating a trust portal for its customers needs a commercial license, even if visitors access it for free.
+Trust Centre v1.5 is source-available. The current distribution is free for uses permitted by the [PolyForm Noncommercial License 1.0.0](LICENSE). Other uses require a separate paid commercial license from the copyright holder. For example, a for-profit company operating a trust portal for its customers needs a commercial license, even if visitors access it for free.
 
 For commercial terms and pricing, contact [the maintainer, Roels](https://github.com/roelsroels). The license change applies to the current distribution. Third-party dependencies and any webfonts you configure have their own licenses.

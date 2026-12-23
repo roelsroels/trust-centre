@@ -2,6 +2,13 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
+## [v1.5](https://github.com/roelsroels/trust-centre/releases/tag/v1.5) · 2026-12-23
+
+- Added a Content Security Policy to portal pages. Scripts and API requests stay on the portal's own origin, and browsers block inline scripts and framing.
+- Authorised custom branding styles with a fresh nonce for each response. Restricted remote logos and fonts to their configured HTTPS origins.
+- Restricted form submissions to the portal's origin except on the sign-in and connection pages when OpenID Connect is enabled.
+- Added regression tests for branding, sign-in redirects, password resets and the separate PDF sandbox policy.
+
 ## [v1.4](https://github.com/roelsroels/trust-centre/releases/tag/v1.4) · 2026-12-13
 
 - Added optional document chat via OpenAI, Claude, Gemini, Mistral and compatible HTTPS endpoints, with local search and per-version excerpt approvals. The new `chat-api` profile runs the PDF indexer without Ollama.
