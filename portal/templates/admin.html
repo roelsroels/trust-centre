@@ -93,6 +93,26 @@
     </form>
     {% else %}<p>No account requests awaiting review.</p>{% endif %}
   </section>
+  {% if declined %}
+  <section class="panel">
+    <h2>Declined requests</h2>
+    <ul class="management-list">
+      {% for entry in declined %}
+      <li>
+        <div>
+          <strong>{{ entry.company or 'Company not supplied' }}</strong>
+          <span class="metadata">{{ entry.email }}</span>
+          {% if entry.document_title %}<span class="metadata">{{ entry.document_title }}</span>{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('manage.delete_declined_account_request', identifier=entry.id) }}">
+          {{ csrf() }}
+          <button type="submit" class="outline" aria-label="Delete declined request for {{ entry.email }}">Delete request</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 {% elif section == 'team' %}
   <section class="panel">
     <p>Add one profile per team member. Each profile can have one portrait and appears on the public homepage.</p>

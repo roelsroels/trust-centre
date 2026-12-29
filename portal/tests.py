@@ -888,6 +888,21 @@ class PortalFlows(unittest.TestCase):
                 send("reader@example.com", "Test", "Example body")
             smtp.assert_not_called()
 
+    def test_admin_can_delete_only_declined_account_requests(self):
+        self.post("/account/request/", {"email": "new@example.com", "company": "Example"})
+        self.sign_in("admin", staff=True)
+        with self.app.app_context():
+            identifier = one("SELECT id FROM trust_account_request")["id"]
+        review = "/manage/accounts/requests/"
+        delete = f"{review}{identifier}/delete/"
+        self.assertEqual(self.post(delete, source=review).status_code, 404)
+        self.assertEqual(self.post(review + "review/", {"selected": identifier, "action": "decline"},
+                                   source=review).status_code, 302)
+        self.assertIn(delete.encode(), self.client.get(review).data)
+        self.assertEqual(self.post(delete, source=review).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(one("SELECT id FROM trust_account_request WHERE id=?", identifier))
+
     def test_account_request_notifies_access_inbox_with_review_link(self):
         self.app.config.update(BASE_URL="https://trust.example.com", MAIL_CONSOLE=False, SMTP_SSL=False)
         self.sign_in("admin", staff=True)

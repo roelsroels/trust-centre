@@ -382,7 +382,18 @@ def accounts():
 @manage.get("/accounts/requests/")
 def account_requests():
     pending = rows(PENDING_REQUESTS + " ORDER BY r.requested,r.id")
-    return page("Account requests", "account_requests", entries=pending)
+    declined = rows("""SELECT id,email,company,document_title FROM trust_account_request
+                       WHERE status='declined' ORDER BY requested DESC,id DESC""")
+    return page("Account requests", "account_requests", entries=pending, declined=declined)
+
+
+@manage.post("/accounts/requests/<int:identifier>/delete/")
+def delete_declined_account_request(identifier):
+    deleted = run("DELETE FROM trust_account_request WHERE id=? AND status='declined'", identifier)
+    if not deleted.rowcount:
+        abort(404)
+    flash("Declined account request deleted.")
+    return redirect(url_for("manage.account_requests"))
 
 
 @manage.route("/accounts/import/", methods=["GET", "POST"])
