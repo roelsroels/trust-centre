@@ -17,8 +17,11 @@
           <button type="submit">Send access request</button>
         </form>
       {% else %}
-        <p>Sign in with your customer account to request access.</p>
-        <a class="button" href="{{ url_for('auth.login') }}?next={{ request.path|urlencode }}">Sign in</a>
+        <p>Sign in to request access. If you’re new, request an account first.</p>
+        <div class="actions">
+          <a class="button" href="{{ url_for('auth.login', next=request.path) }}">Sign in</a>
+          <a class="button outline" href="{{ url_for('auth.request_new_account') }}">Request an account</a>
+        </div>
       {% endif %}
     {% elif accepted %}
       <p class="metadata">Version {{ current.label }} · {{ current.published|shortdate }}</p>

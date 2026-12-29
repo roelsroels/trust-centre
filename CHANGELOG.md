@@ -4,6 +4,7 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## Unreleased
 
+- Added a **Request an account** button alongside **Sign in** for visitors requesting access to a restricted document.
 - Fixed document covers overlapping the title, summary and access level on the document detail page.
 
 ## [v1.5](https://github.com/roelsroels/trust-centre/releases/tag/v1.5) · 2026-12-23

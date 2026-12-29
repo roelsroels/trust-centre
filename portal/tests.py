@@ -466,9 +466,17 @@ class PortalFlows(unittest.TestCase):
         publish = f"/manage/documents/{doc}/versions/{rev}/publish/"
         self.assertEqual(self.post(publish).status_code, 302)
         self.post("/account/logout/", source="/")
+        visitor_page = self.client.get(path).data
+        self.assertIn(f'href="/account/login/?next={path}">Sign in</a>'.encode(), visitor_page)
+        self.assertIn(b'href="/account/request/">Request an account</a>', visitor_page)
+        self.assertNotIn(b"Send access request", visitor_page)
+        self.assertNotIn(download.encode(), visitor_page)
         self.sign_in("reader")
         self.assertEqual(self.client.get(preview).status_code, 403)
-        self.assertIn(b"Expert required", self.client.get(path).data)
+        reader_page = self.client.get(path).data
+        self.assertIn(b"Expert required", reader_page)
+        self.assertIn(b"Send access request", reader_page)
+        self.assertNotIn(b"Request an account", reader_page)
         self.assertEqual(self.client.get(download).status_code, 403)
         for _ in range(2):
             self.assertEqual(self.post(path + "request/", source=path).status_code, 302)
