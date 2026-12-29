@@ -2,7 +2,7 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
-## Unreleased
+## [v1.6.1](https://github.com/roelsroels/trust-centre/releases/tag/v1.6.1) · 2026-12-29
 
 - Added an option for administrators to delete declined account requests.
 
