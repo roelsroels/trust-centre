@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .account_requests import email_address, request_account
 from .db import now, one, rows, run, write
+from .models import Tier
 from .services import absolute, send
 
 auth = Blueprint("auth", __name__)
@@ -175,7 +176,9 @@ def login():
                     return finish_login(refreshed, target)
         session.pop("mfa_pending", None)
         flash("Check your email address and password.")
-    return render_template("sign_in.html", target=target)
+    match = re.fullmatch(r"/documents/([0-9]+)/", target)
+    item = restricted_document(match[1]) if match else None
+    return render_template("sign_in.html", target=target, item=item)
 
 
 @auth.route("/account/authenticator/", methods=["GET", "POST"])
@@ -210,6 +213,22 @@ def authenticator():
     return render_template("authenticator.html", target=target)
 
 
+def restricted_document(identifier):
+    if not re.fullmatch(r"[1-9][0-9]{0,18}", identifier):
+        return None
+    return one("""SELECT id,title,minimum_tier FROM portal_document
+                  WHERE id=? AND current_id IS NOT NULL AND minimum_tier>?""", identifier, Tier.PUBLIC)
+
+
+def requested_document():
+    if "document" not in request.args:
+        return None
+    item = restricted_document(request.args["document"])
+    if not item:
+        abort(404)
+    return item
+
+
 @auth.route("/account/request/", methods=["GET", "POST"])
 def request_new_account():
     if g.user:
@@ -227,10 +246,10 @@ def request_new_account():
             flash(str(error))
         else:
             with write():
-                request_account(email, company)
+                request_account(email, company, document=requested_document())
             flash("If your account request is approved, you’ll receive an email to set your password.")
             return redirect(url_for("auth.login"))
-    return render_template("request_account.html")
+    return render_template("request_account.html", item=requested_document())
 
 
 @auth.get("/account/session/")

@@ -55,6 +55,7 @@
 {% elif section == 'account_requests' %}
   <section class="panel">
     {% if entries %}
+    <p>Approval grants access to all documents at the selected level and below. Customers still need to accept any document agreements.</p>
     <form method="post" action="{{ url_for('manage.review_accounts') }}">{{ csrf() }}
       <ul class="management-list">
         {% for entry in entries %}
@@ -63,13 +64,24 @@
             <input type="checkbox" name="selected" value="{{ entry.id }}">
             <span><strong>{{ entry.company or 'Company not supplied' }}</strong>
               <span class="metadata">{{ entry.email }} · {{ 'CSV import' if entry.source == 'import' else 'Website request' }} · {{ entry.requested|shortdate }}</span>
+              {% if entry.document_title %}
+                <span>Requested access to {{ entry.document_title }}</span>
+                {% if not entry.current_title %}
+                  <span class="metadata">No longer available · Originally required {{ tiers[entry.tier] }}</span>
+                {% else %}
+                  {% if entry.current_title != entry.document_title %}<span class="metadata">Renamed to {{ entry.current_title }}</span>{% endif %}
+                  <span class="metadata">{{ 'Now public' if entry.suggested_tier == public_tier else tiers[entry.suggested_tier] ~ ' required' }}{% if entry.suggested_tier != entry.tier %} · Originally required {{ tiers[entry.tier] }}{% endif %}</span>
+                {% endif %}
+              {% endif %}
             </span>
           </label>
-          <div>
-            <label for="tier_{{ entry.id }}">Access level</label>
-            <select id="tier_{{ entry.id }}" name="tier_{{ entry.id }}" aria-label="Access level for {{ entry.email }}">
-              {% for value, name in tiers.items() %}<option value="{{ value }}"{% if value == entry.tier %} selected{% endif %}>{{ name }}</option>{% endfor %}
-            </select>
+          <div class="manage-form">
+            {% if entry.document_title %}<input type="hidden" name="required_{{ entry.id }}" value="{{ entry.suggested_tier }}">{% endif %}
+            <label for="tier_{{ entry.id }}">Access level
+              <select id="tier_{{ entry.id }}" name="tier_{{ entry.id }}" aria-label="Access level for {{ entry.email }}">
+                {% for value, name in tiers.items() %}<option value="{{ value }}"{% if value == entry.suggested_tier %} selected{% endif %}>{{ name }}</option>{% endfor %}
+              </select>
+            </label>
           </div>
         </li>
         {% endfor %}

@@ -16,6 +16,6 @@
   </form>
   {% endif %}
   <p><a href="{{ url_for('auth.reset') }}">Forgot your password?</a></p>
-  <p><a href="{{ url_for('auth.request_new_account') }}">Request an account</a></p>
+  <p><a href="{{ url_for('auth.request_new_account', document=item.id if item else none) }}">Request an account</a></p>
 </section>
 {% endblock %}

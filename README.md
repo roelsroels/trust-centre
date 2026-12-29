@@ -88,6 +88,8 @@ Users first sign in with their existing portal account, then use **Single sign-o
 
 From **Sign in → Request an account**, a customer supplies their work email and customer or company name. Open **Manage → Accounts → Account requests** to match the request to your customer records, select an access level, and approve or decline it.
 
+When a visitor requests an account from a restricted document, the request includes the document title and required access level. The review screen preselects the current level. Confirm or change it, then choose **Approve and send setup email** to create the account and grant access in one step. The selected level covers all documents at that level and below. Customers must still accept any required agreements.
+
 For bulk onboarding, open **Manage → Accounts → Import accounts** and upload a UTF-8 CSV. The `email` column is required. `company` and `tier` are optional. The tier can be Public, Basic, Pro, or Expert and defaults to Basic.
 
 ```csv

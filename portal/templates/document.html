@@ -17,10 +17,10 @@
           <button type="submit">Send access request</button>
         </form>
       {% else %}
-        <p>Sign in to request access. If you’re new, request an account first.</p>
+        <p>Sign in to request access, or request a new account with access to this document.</p>
         <div class="actions">
           <a class="button" href="{{ url_for('auth.login', next=request.path) }}">Sign in</a>
-          <a class="button outline" href="{{ url_for('auth.request_new_account') }}">Request an account</a>
+          <a class="button outline" href="{{ url_for('auth.request_new_account', document=item.id) }}">Request an account</a>
         </div>
       {% endif %}
     {% elif accepted %}

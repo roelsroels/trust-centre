@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 
-from .account_requests import approve_request, email_address, request_account
+from .account_requests import PENDING_REQUESTS, approve_request, email_address, request_account
 from .auth import hash_password, password_error, reset_message, revoke_sessions
 from .chat_index import chat_enabled
 from .chat_providers import provider, translation_target
@@ -381,7 +381,7 @@ def accounts():
 
 @manage.get("/accounts/requests/")
 def account_requests():
-    pending = rows("SELECT * FROM trust_account_request WHERE status='pending' ORDER BY requested,id")
+    pending = rows(PENDING_REQUESTS + " ORDER BY r.requested,r.id")
     return page("Account requests", "account_requests", entries=pending)
 
 
@@ -431,21 +431,30 @@ def review_accounts():
         flash("Select the accounts you want to review.")
         return redirect(url_for("manage.account_requests"))
     changed = 0
+    needs_review = False
     with write():
         for identifier in sorted(selection):
-            entry = one("SELECT * FROM trust_account_request WHERE id=? AND status='pending'", identifier)
+            entry = one(PENDING_REQUESTS + " AND r.id=?", identifier)
             if not entry:
                 continue
             if action == "decline":
                 run("UPDATE trust_account_request SET status='declined' WHERE id=?", identifier)
                 changed += 1
             else:
-                tier = request.form.get(f"tier_{identifier}", entry["tier"], type=int)
+                # The document may have changed since the administrator opened the list.
+                shown = request.form.get(f"required_{identifier}", str(entry["tier"]))
+                if shown != str(entry["suggested_tier"]):
+                    needs_review = True
+                    continue
+                field_name = f"tier_{identifier}"
+                tier = request.form.get(field_name, type=int) if field_name in request.form else entry["suggested_tier"]
                 if tier not in TIERS:
                     abort(400)
                 changed += approve_request(entry, tier)
     if action == "approve":
         flash(f"Approved {changed} account(s). Password setup emails are queued. Requests for existing accounts were skipped.")
+        if needs_review:
+            flash("Some document requirements changed. Review the updated levels for the remaining requests.")
     else:
         flash(f"Declined {changed} account request(s).")
     return redirect(url_for("manage.account_requests"))

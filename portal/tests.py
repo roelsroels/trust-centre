@@ -61,11 +61,12 @@ class PortalFlows(unittest.TestCase):
                    throttling_failure_count) VALUES ('Authenticator',1,?,30,0,6,1,0,-1,?,0)""", key.hex(), identifier)
         return identifier
 
-    def post(self, path, data=None, source=None):
-        form_page = self.client.get(source or path)
+    def post(self, path, data=None, source=None, *, client=None):
+        client = client or self.client
+        form_page = client.get(source or path)
         match = re.search(rb'name="csrf_token" value="([^"]+)"', form_page.data)
         self.assertIsNotNone(match, f"No CSRF field at {source or path}: {form_page.status_code}")
-        return self.client.post(path, data={**(data or {}), "csrf_token": match.group(1).decode()})
+        return client.post(path, data={**(data or {}), "csrf_token": match.group(1).decode()})
 
     def sign_in(self, username, staff=False, target=None):
         path = "/account/login/"
@@ -468,7 +469,7 @@ class PortalFlows(unittest.TestCase):
         self.post("/account/logout/", source="/")
         visitor_page = self.client.get(path).data
         self.assertIn(f'href="/account/login/?next={path}">Sign in</a>'.encode(), visitor_page)
-        self.assertIn(b'href="/account/request/">Request an account</a>', visitor_page)
+        self.assertIn(f'href="/account/request/?document={doc}">Request an account</a>'.encode(), visitor_page)
         self.assertNotIn(b"Send access request", visitor_page)
         self.assertNotIn(download.encode(), visitor_page)
         self.sign_in("reader")
@@ -886,6 +887,80 @@ class PortalFlows(unittest.TestCase):
             with self.assertRaises(ValueError):
                 send("reader@example.com", "Test", "Example body")
             smtp.assert_not_called()
+
+    def test_document_account_request_grants_reviewed_tier_in_one_step(self):
+        self.sign_in("admin", staff=True)
+        doc, rev = self.upload()
+        self.post(f"/manage/documents/{doc}/versions/{rev}/publish/")
+        with self.app.app_context():
+            run("UPDATE portal_document SET minimum_tier=20 WHERE id=?", doc)
+        visitor = self.app.test_client()
+        path = f"/account/request/?document={doc}"
+        login = visitor.get(f"/account/login/?next=/documents/{doc}/")
+        self.assertIn(f'href="{path}"'.encode(), login.data)
+        self.assertNotIn(b"Audit report", visitor.get("/account/request/").data)
+        email = "customer@example.com"
+        invalid = self.post(path, {"email": email}, client=visitor)
+        self.assertIn(b"Audit report", invalid.data)
+        self.assertIn(b"Pro required", invalid.data)
+        result = self.post(path, {"email": email, "company": "Example", "tier": 30}, client=visitor)
+        self.assertEqual(result.status_code, 302)
+        with self.app.app_context():
+            entry = one("SELECT * FROM trust_account_request")
+            self.assertEqual((entry["document_id"], entry["document_title"], entry["tier"]), (doc, "Audit report", 20))
+            self.assertIsNone(one("SELECT id FROM portal_account WHERE email=?", email))
+        review = "/manage/accounts/requests/"
+        page = self.client.get(review).data
+        self.assertIn(b"Requested access to Audit report", page)
+        self.assertIn(b"Pro required", page)
+        self.assertIn(b'<option value="20" selected>Pro</option>', page)
+        key = entry["id"]
+        approval = {"selected": key, "action": "approve", f"required_{key}": 20, f"tier_{key}": 20}
+        self.assertEqual(self.post(review + "review/", approval, source=review).status_code, 302)
+        with self.app.app_context():
+            account = one("SELECT * FROM portal_account WHERE email=?", email)
+            self.assertEqual((account["tier"], account["is_staff"]), (20, 0))
+            self.assertEqual(one("SELECT status FROM trust_account_request")["status"], "approved")
+            self.assertEqual(len(rows("SELECT id FROM portal_outgoingmail WHERE setup_account_id=?", account["id"])), 1)
+            self.assertFalse(rows("SELECT id FROM portal_accessrequest"))
+            self.assertFalse(rows("SELECT id FROM portal_acceptance"))
+
+    def test_document_account_request_rechecks_publication_and_tier(self):
+        self.sign_in("admin", staff=True)
+        doc, rev = self.upload()
+        visitor = self.app.test_client()
+        path = f"/account/request/?document={doc}"
+        for value in (doc, "invalid", "9999999999999999999"):
+            self.assertEqual(visitor.get(f"/account/request/?document={value}").status_code, 404)
+        self.post(f"/manage/documents/{doc}/versions/{rev}/publish/")
+        fields = {"company": "Example", "email": "new@example.com"}
+        with self.app.app_context():
+            run("UPDATE portal_document SET minimum_tier=0 WHERE id=?", doc)
+        self.assertEqual(self.post(path, fields, source="/account/request/", client=visitor).status_code, 404)
+        with self.app.app_context():
+            run("UPDATE portal_document SET minimum_tier=30 WHERE id=?", doc)
+        self.post(path, fields, client=visitor)
+        review = "/manage/accounts/requests/"
+        with self.app.app_context():
+            key = one("SELECT id FROM trust_account_request")["id"]
+            run("UPDATE portal_document SET minimum_tier=10 WHERE id=?", doc)
+        approval = {"selected": key, "action": "approve", f"required_{key}": 30, f"tier_{key}": 30}
+        self.post(review + "review/", approval, source=review)
+        page = self.client.get(review).data
+        self.assertIn(b"Basic required", page)
+        self.assertIn(b"Originally required Expert", page)
+        self.assertIn(b'<option value="10" selected>Basic</option>', page)
+        self.post(f"/manage/documents/{doc}/delete/")
+        page = self.client.get(review).data
+        self.assertIn(b"Audit report", page)
+        self.assertIn(b"No longer available", page)
+        self.assertIn(b'<option value="0" selected>Public</option>', page)
+        with self.app.app_context():
+            self.assertIsNone(one("SELECT id FROM portal_account WHERE email=?", fields["email"]))
+        approval.update({f"required_{key}": 0, f"tier_{key}": 10})
+        self.post(review + "review/", approval, source=review)
+        with self.app.app_context():
+            self.assertEqual(one("SELECT tier FROM portal_account WHERE email=?", fields["email"])["tier"], 10)
 
     def test_account_requests_and_import_require_approval_before_setup(self):
         self.assertIn(b"Request an account", self.client.get("/account/login/").data)

@@ -121,6 +121,14 @@ def initialize():
             run("""UPDATE portal_branding SET accent=?, ink=?
                    WHERE lower(accent)='#254e3e' AND lower(ink)='#192a25'""", DEFAULT_ACCENT, DEFAULT_INK)
             run("UPDATE trust_installed SET version=11")
+        if one("SELECT version FROM trust_installed")["version"] < 12:
+            columns = {column["name"] for column in rows("PRAGMA table_info(trust_account_request)")}
+            if "document_id" not in columns:
+                run("""ALTER TABLE trust_account_request ADD COLUMN document_id INTEGER
+                       REFERENCES portal_document(id) ON DELETE SET NULL""")
+            if "document_title" not in columns:
+                run("ALTER TABLE trust_account_request ADD COLUMN document_title TEXT")
+            run("UPDATE trust_installed SET version=12")
         run("""INSERT OR IGNORE INTO trust_font(key,name,regular,medium,italic,medium_italic)
                VALUES ('chromatica','Chromatica','','','','')""")
 

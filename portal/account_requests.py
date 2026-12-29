@@ -10,11 +10,27 @@ def email_address(value):
     return validate_email(value.strip(), check_deliverability=False).normalized
 
 
-def request_account(email, company, *, tier=Tier.BASIC, source="website"):
+def request_account(email, company, *, tier=Tier.BASIC, source="website", document=None):
     if one("SELECT id FROM portal_account WHERE email=? COLLATE NOCASE", email):
         return False
-    return bool(run("""INSERT OR IGNORE INTO trust_account_request(email,company,tier,source,requested)
-                       VALUES (?,?,?,?,?)""", email, company, tier, source, now()).rowcount)
+    document_id = title = None
+    if document:
+        document_id, title, tier = document["id"], document["title"], document["minimum_tier"]
+    return bool(run("""INSERT OR IGNORE INTO trust_account_request
+                       (email,company,tier,source,requested,document_id,document_title)
+                       VALUES (?,?,?,?,?,?,?)""", email, company, tier, source, now(), document_id, title).rowcount)
+
+
+# Keep the original request for context, but suggest only the level currently needed.
+# A removed or unpublished document no longer warrants any restricted access.
+PENDING_REQUESTS = """
+    SELECT r.*, d.title AS current_title,
+           CASE WHEN r.document_title IS NULL THEN r.tier
+                ELSE COALESCE(d.minimum_tier, 0) END AS suggested_tier
+    FROM trust_account_request r
+    LEFT JOIN portal_document d ON d.id=r.document_id AND d.current_id IS NOT NULL
+    WHERE r.status='pending'
+"""
 
 
 def approve_request(entry, tier):
