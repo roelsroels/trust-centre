@@ -2,7 +2,7 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
-## Unreleased
+## [v1.6](https://github.com/roelsroels/trust-centre/releases/tag/v1.6) · 2026-12-29
 
 - Added email alerts for new website account requests with the company, work email, document, access level and a link to review the request.
 - Included the requested document and its required access level in account requests so administrators can approve both in one step.
