@@ -59,7 +59,7 @@
     <form method="post" action="{{ url_for('manage.review_accounts') }}">{{ csrf() }}
       <ul class="management-list">
         {% for entry in entries %}
-        <li>
+        <li id="request-{{ entry.id }}">
           <label class="checkbox">
             <input type="checkbox" name="selected" value="{{ entry.id }}">
             <span><strong>{{ entry.company or 'Company not supplied' }}</strong>

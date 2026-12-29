@@ -4,6 +4,7 @@ Changes to Trust Centre from the initial commit onward, grouped by the release t
 
 ## Unreleased
 
+- Added email alerts for new website account requests with the company, work email, document, access level and a link to review the request.
 - Included the requested document and its required access level in account requests so administrators can approve both in one step.
 - Added a **Request an account** button alongside **Sign in** for visitors requesting access to a restricted document.
 - Fixed document covers overlapping the title, summary and access level on the document detail page.

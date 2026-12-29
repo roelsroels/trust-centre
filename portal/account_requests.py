@@ -1,9 +1,11 @@
 import secrets
 
 from email_validator import validate_email
+from flask import url_for
 
 from .db import now, one, run
-from .models import Tier
+from .models import TIERS, Tier
+from .services import absolute, enqueue
 
 
 def email_address(value):
@@ -16,9 +18,24 @@ def request_account(email, company, *, tier=Tier.BASIC, source="website", docume
     document_id = title = None
     if document:
         document_id, title, tier = document["id"], document["title"], document["minimum_tier"]
-    return bool(run("""INSERT OR IGNORE INTO trust_account_request
-                       (email,company,tier,source,requested,document_id,document_title)
-                       VALUES (?,?,?,?,?,?,?)""", email, company, tier, source, now(), document_id, title).rowcount)
+    created = run("""INSERT OR IGNORE INTO trust_account_request
+                     (email,company,tier,source,requested,document_id,document_title)
+                     VALUES (?,?,?,?,?,?,?)""", email, company, tier, source, now(), document_id, title)
+    if not created.rowcount:
+        return False
+    if source == "website":
+        brand = one("SELECT access_inbox FROM portal_branding ORDER BY id LIMIT 1")
+        if brand and brand["access_inbox"]:
+            review = url_for("manage.account_requests", _anchor=f"request-{created.lastrowid}")
+            # Keep submitted text on a single line, separate from the email action.
+            company_name = " ".join(company.split())
+            document_name = " ".join(title.split()) if title else "None specified"
+            enqueue(brand["access_inbox"], "New account request",
+                    f"Company · {company_name}\nWork email · {email}\n\n"
+                    f"Requested document · {document_name}\n"
+                    f"{'Required' if document else 'Default'} access level · {TIERS[tier]}\n\n"
+                    f"Review this request at {absolute(review)}")
+    return True
 
 
 # Keep the original request for context, but suggest only the level currently needed.

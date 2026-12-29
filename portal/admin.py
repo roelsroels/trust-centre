@@ -686,7 +686,8 @@ def settings():
         field("logo_url", "Logo URL", "url", maximum=200), field("accent", "Accent colour", "color"),
         field("ink", "Text colour", "color"), field("font", "Font", "select",
               choices=font_choices()),
-        field("access_inbox", "Email for access requests", "email", maximum=254),
+        field("access_inbox", "Email for access requests", "email", maximum=254,
+              help="Receives new account requests and document access requests from customers."),
     ], values=dict(existing) if existing else BRANDING)
 
 

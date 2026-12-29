@@ -888,6 +888,48 @@ class PortalFlows(unittest.TestCase):
                 send("reader@example.com", "Test", "Example body")
             smtp.assert_not_called()
 
+    def test_account_request_notifies_access_inbox_with_review_link(self):
+        self.app.config.update(BASE_URL="https://trust.example.com", MAIL_CONSOLE=False, SMTP_SSL=False)
+        self.sign_in("admin", staff=True)
+        doc, rev = self.upload()
+        self.post(f"/manage/documents/{doc}/versions/{rev}/publish/")
+        visitor = self.app.test_client()
+        data = {"email": "new@example.com", "company": "Alder & Quay", "tier": 10}
+        self.post(f"/account/request/?document={doc}", data, client=visitor)
+        with self.app.app_context():
+            entry = one("SELECT * FROM trust_account_request")
+            self.assertEqual(entry["status"], "pending")
+        with patch("portal.services.smtplib.SMTP") as smtp:
+            result = self.app.test_cli_runner().invoke(args=["send_queue"])
+            self.assertEqual(result.exit_code, 0, result.output)
+            delivery = smtp.return_value.__enter__.return_value.send_message
+            delivery.assert_called_once()
+            message = delivery.call_args.args[0]
+        self.assertEqual(message["To"], "compliance@example.com")
+        self.assertEqual(message["Subject"], "New account request")
+        plain = message.get_body(preferencelist=("plain",)).get_content()
+        html = message.get_body(preferencelist=("html",)).get_content()
+        anchor = f"request-{entry['id']}"
+        path = "/manage/accounts/requests/"
+        link = f"https://trust.example.com{path}#{anchor}"
+        for value in ("Alder & Quay", "new@example.com", "Audit report", "Expert", link):
+            self.assertIn(value, plain)
+        self.assertNotIn("Keep this private.", plain)
+        self.assertIn("Alder &amp; Quay", html)
+        self.assertIn(f'href="{link}"', html)
+        self.assertIn("Review account request", html)
+        self.assertIn("/account/login/", visitor.get(path).location)
+        self.assertIn(f'id="{anchor}"'.encode(), self.client.get(path).data)
+
+    def test_account_request_without_access_inbox_still_awaits_approval(self):
+        with self.app.app_context():
+            run("UPDATE portal_branding SET access_inbox=''")
+        result = self.post("/account/request/", {"email": "new@example.com", "company": "Example"})
+        self.assertEqual(result.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(one("SELECT status FROM trust_account_request")["status"], "pending")
+            self.assertFalse(rows("SELECT id FROM portal_outgoingmail"))
+
     def test_document_account_request_grants_reviewed_tier_in_one_step(self):
         self.sign_in("admin", staff=True)
         doc, rev = self.upload()
@@ -969,6 +1011,7 @@ class PortalFlows(unittest.TestCase):
         self.assertIn(b"Enter a customer or company name", self.post(path, {"email": email}).data)
         self.assertEqual(self.post(path, {"email": email, "company": "Example Company"}).status_code, 302)
         self.assertEqual(self.post(path, {"email": email.upper(), "company": "Duplicate"}).status_code, 302)
+        self.assertEqual(self.post(path, {"email": "reader@example.com", "company": "Existing"}).status_code, 302)
         self.assertIn("/account/login/", self.client.get("/manage/accounts/requests/").location)
         self.sign_in("admin", staff=True)
         file = b"email,company,tier\nimported@example.com,Imported Company,Public\nreader@example.com,Existing,Expert\n"
@@ -983,7 +1026,12 @@ class PortalFlows(unittest.TestCase):
             self.assertEqual(len(pending), 2)
             self.assertEqual(pending[1]["tier"], 0)
             self.assertIsNone(one("SELECT id FROM portal_account WHERE email=?", email))
-            self.assertFalse(rows("SELECT id FROM portal_outgoingmail"))
+            alerts = rows("SELECT * FROM portal_outgoingmail")
+            self.assertEqual(len(alerts), 1)
+            self.assertEqual(alerts[0]["email"], "compliance@example.com")
+            self.assertIn("Example Company", alerts[0]["body"])
+            self.assertIn("None specified", alerts[0]["body"])
+            self.assertIn("Default access level · Basic", alerts[0]["body"])
         ids = [entry["id"] for entry in pending]
         result = self.post(review + "review/", {"selected": ids, "action": "approve"}, source=review)
         self.assertEqual(result.status_code, 302)
@@ -996,9 +1044,10 @@ class PortalFlows(unittest.TestCase):
         self.post("/account/logout/", source="/")
         denied = self.post("/account/login/", {"email": customer["email"], "password": PASSWORD})
         self.assertIn(b"Check your email address and password", denied.data)
-        with patch("portal.auth.send") as send:
+        with patch("portal.services.send") as notify, patch("portal.auth.send") as send:
             result = self.app.test_cli_runner().invoke(args=["send_queue"])
             self.assertEqual(result.exit_code, 0, result.output)
+        notify.assert_called_once_with("compliance@example.com", "New account request", alerts[0]["body"])
         self.assertEqual(send.call_count, 2)
         message = next(call.args for call in send.call_args_list if call.args[0] == email)
         self.assertIn(customer["username"], message[2])

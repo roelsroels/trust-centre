@@ -15,6 +15,7 @@ SYSTEM_FONTS = {
 WEBFONT_STACK = "'Portal Webfont', 'Century Gothic', 'Avenir Next', system-ui, Arial, sans-serif"
 
 LINK_LABELS = {
+    "Review this request at ": "Review account request",
     "Confirm your subscription at ": "Confirm subscription",
     "Open in the Trust Centre: ": "Open in the Trust Centre",
     "Unsubscribe: ": "Unsubscribe",

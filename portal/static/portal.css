@@ -298,6 +298,7 @@ dialog::backdrop { background: #10293ecc; }
 .team-entry img { width: 3rem; aspect-ratio: 1; object-fit: cover; border-radius: .35rem; }
 .team-entry p { margin: .25rem 0 0; }
 .management-list li + li { border-top: 1px solid var(--rule); }
+.management-list li:target { background: var(--tint); scroll-margin-top: 2rem; }
 .management-list li .metadata { display: block; overflow-wrap: anywhere; }
 .history .manage-form { margin-top: 1rem; }
 .manage-search { margin: 0 0 .6rem; }
