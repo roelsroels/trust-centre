@@ -218,11 +218,13 @@ button[hidden] { display: none; }
 .access-label.restricted { color: #354c65; background: #edf2f7; }
 .access-label .icon { width: 1rem; height: 1rem; }
 .empty { padding-block: 2rem; }
-.document-detail { position: relative; }
 .document-detail > .book { display: none; }
 @media (min-width: 46rem) {
-  .document-detail { padding-inline-start: 13rem; min-height: 16rem; }
-  .document-detail > .book { display: grid; position: absolute; inset: 2.25rem auto auto 2.25rem; width: 8rem; }
+  .document-detail {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: start; column-gap: clamp(1.5rem, 3vw, 2.5rem);
+  }
+  .document-detail > .book { display: grid; width: 8rem; }
   .document-detail .book .icon { width: 3.5rem; height: 3.5rem; }
 }
 

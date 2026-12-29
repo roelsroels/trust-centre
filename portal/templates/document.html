@@ -5,49 +5,51 @@
 <a class="back" href="{{ url_for('public.library') }}?category={{ item.category|urlencode }}">Back to {{ item.category }}</a>
 <section class="panel document-detail">
   {{ cover(item.category) }}
-  <span class="category-label">{{ item.category }}</span>
-  <h1>{{ item.title }}</h1>
-  <p>{{ item.teaser }}</p>
-  {{ access_label(item, access) }}
-  {% if not access %}
-    {% if user %}
-      <p>Ask the compliance team for access to this document.</p>
-      <form method="post" action="{{ url_for('public.request_access', pk=item.id) }}">{{ csrf() }}
-        <button type="submit">Send access request</button>
-      </form>
+  <div>
+    <span class="category-label">{{ item.category }}</span>
+    <h1>{{ item.title }}</h1>
+    <p>{{ item.teaser }}</p>
+    {{ access_label(item, access) }}
+    {% if not access %}
+      {% if user %}
+        <p>Ask the compliance team for access to this document.</p>
+        <form class="actions" method="post" action="{{ url_for('public.request_access', pk=item.id) }}">{{ csrf() }}
+          <button type="submit">Send access request</button>
+        </form>
+      {% else %}
+        <p>Sign in with your customer account to request access.</p>
+        <a class="button" href="{{ url_for('auth.login') }}?next={{ request.path|urlencode }}">Sign in</a>
+      {% endif %}
+    {% elif accepted %}
+      <p class="metadata">Version {{ current.label }} · {{ current.published|shortdate }}</p>
+      <div class="actions">
+        <a class="button" href="{{ url_for('public.download', pk=item.id, revision=item.current_id) }}?view=1" target="_blank" rel="noopener">Open PDF</a>
+        <a class="button outline" href="{{ url_for('public.download', pk=item.id, revision=item.current_id) }}">Download PDF</a>
+      </div>
+      {% if versions %}
+      <details class="history">
+        <summary>Previous versions</summary>
+        <ul>{% for revision in versions %}
+        <li><a href="{{ url_for('public.download', pk=item.id, revision=revision.id) }}">{{ revision.label }} · {{ revision.published|shortdate }}</a></li>
+        {% endfor %}</ul>
+      </details>
+      {% endif %}
     {% else %}
-      <p>Sign in with your customer account to request access.</p>
-      <a class="button" href="{{ url_for('auth.login') }}?next={{ request.path|urlencode }}">Sign in</a>
+      <p>Review and accept the agreement before opening this document.</p>
+      <button type="button" hidden data-review>Review agreement</button>
+      <dialog open aria-labelledby="agreement-title" data-agreement>
+        <h2 id="agreement-title">Document access agreement</h2>
+        <div class="agreement preserve-lines">{{ item.agreement }}</div>
+        <form method="post" action="{{ url_for('public.accept', pk=item.id) }}">{{ csrf() }}
+          <input type="hidden" name="digest" value="{{ digest }}">
+          <label class="checkbox"><input type="checkbox" name="agree" value="yes" required> I agree to these terms.</label>
+          <div class="actions">
+            <a class="button outline" href="{{ url_for('public.library') }}">Cancel</a>
+            <button type="submit">Accept agreement</button>
+          </div>
+        </form>
+      </dialog>
     {% endif %}
-  {% elif accepted %}
-    <p class="metadata">Version {{ current.label }} · {{ current.published|shortdate }}</p>
-    <div class="actions">
-      <a class="button" href="{{ url_for('public.download', pk=item.id, revision=item.current_id) }}?view=1" target="_blank" rel="noopener">Open PDF</a>
-      <a class="button outline" href="{{ url_for('public.download', pk=item.id, revision=item.current_id) }}">Download PDF</a>
-    </div>
-    {% if versions %}
-    <details class="history">
-      <summary>Previous versions</summary>
-      <ul>{% for revision in versions %}
-      <li><a href="{{ url_for('public.download', pk=item.id, revision=revision.id) }}">{{ revision.label }} · {{ revision.published|shortdate }}</a></li>
-      {% endfor %}</ul>
-    </details>
-    {% endif %}
-  {% else %}
-    <p>Review and accept the agreement before opening this document.</p>
-    <button type="button" hidden data-review>Review agreement</button>
-    <dialog open aria-labelledby="agreement-title" data-agreement>
-      <h2 id="agreement-title">Document access agreement</h2>
-      <div class="agreement preserve-lines">{{ item.agreement }}</div>
-      <form method="post" action="{{ url_for('public.accept', pk=item.id) }}">{{ csrf() }}
-        <input type="hidden" name="digest" value="{{ digest }}">
-        <label class="checkbox"><input type="checkbox" name="agree" value="yes" required> I agree to these terms.</label>
-        <div class="actions">
-          <a class="button outline" href="{{ url_for('public.library') }}">Cancel</a>
-          <button type="submit">Accept agreement</button>
-        </div>
-      </form>
-    </dialog>
-  {% endif %}
+  </div>
 </section>
 {% endblock %}

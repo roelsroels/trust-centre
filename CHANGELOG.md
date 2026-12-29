@@ -2,6 +2,10 @@
 
 Changes to Trust Centre from the initial commit onward, grouped by the release that first included them.
 
+## Unreleased
+
+- Fixed document covers overlapping the title, summary and access level on the document detail page.
+
 ## [v1.5](https://github.com/roelsroels/trust-centre/releases/tag/v1.5) · 2026-12-23
 
 - Added a Content Security Policy to portal pages. Scripts and API requests stay on the portal's own origin, and browsers block inline scripts and framing.
